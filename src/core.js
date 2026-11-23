@@ -7,6 +7,7 @@ export const DASH_STEPS = 4, DASH_TRAIL_MS = 220;
 // their stored character speed, so they speed up too. Dash distance grows with it.
 export const MOVE_SCALE = 1.5, DASH_DISTANCE = 120;
 export function createSystem(gameRuntime) {
+let lastDashPct = -1;
 function gameNow(){ return gameRuntime.clock; }
 
 function syncCanvasViewport() {
@@ -80,6 +81,9 @@ function resetGame(resume) {
       document.body.classList.add("game-running");
       gameRuntime.stopJoystick();
       gameRuntime.keys[" "] = false;
+      lastDashPct = 100;
+      gameRuntime.dashBtn?.classList.remove("cooling");
+      gameRuntime.dashBtn?.style.setProperty("--dash-pct", "100%");
 
       const mapKey = gameRuntime.mapSelect.value;
       gameRuntime.state.currentMapKey = mapKey;
@@ -112,6 +116,7 @@ function resetGame(resume) {
       gameRuntime.state.lastPetShot = 0;
       gameRuntime.state.levelUpPending = false;
       gameRuntime.state.levelUpQueue = 0;
+      gameRuntime.state.hitFlashUntil = 0;
 
       gameRuntime.state.weaponLevel = 1;
       gameRuntime.state.attackPower = 22;
@@ -230,6 +235,14 @@ function update(dt, now) {
 
       gameRuntime.player.invincible = Math.max(0, gameRuntime.player.invincible - dt);
       gameRuntime.player.dashCooldown = Math.max(0, gameRuntime.player.dashCooldown - dt);
+      const dashPct = gameRuntime.player.dashCooldown > 0
+        ? Math.max(0, Math.min(100, Math.round((1 - gameRuntime.player.dashCooldown / 1150) * 100)))
+        : 100;
+      if (dashPct !== lastDashPct && gameRuntime.dashBtn) {
+        lastDashPct = dashPct;
+        gameRuntime.dashBtn.classList.toggle("cooling", dashPct < 100);
+        gameRuntime.dashBtn.style.setProperty("--dash-pct", dashPct + "%");
+      }
       if (!gameRuntime.v2.settings.reduced) gameRuntime.player.blink += dt / 180;
 
       if ((gameRuntime.keys[" "] || gameRuntime.state.dashRequested) && gameRuntime.player.dashCooldown <= 0) {
@@ -326,6 +339,7 @@ function update(dt, now) {
             } else {
               gameRuntime.state.hp -= e.damage*(1-(gameRuntime.v3?.weapons.passives.armor||0)*.06);
               gameRuntime.state.combo = 0;
+              gameRuntime.state.hitFlashUntil = now + 260;
               gameRuntime.showToast("몬스터에게 맞았습니다. 거리를 벌리세요!");
               gameRuntime.sfx("hit");
             }
@@ -469,11 +483,14 @@ function update(dt, now) {
         // Brushing past an orb while dodging should not count as an answer: stay on it briefly to choose it.
         if (Math.hypot(gameRuntime.player.x - orb.x, gameRuntime.player.y - orb.y) < gameRuntime.player.r + orb.r) {
           orb.hold = (orb.hold || 0) + dt;
+          const ratio = orb.hold / ORB_HOLD_MS;
+          if (ratio >= 0.3 && (orb.holdTick || 0) < 1) { orb.holdTick = 1; gameRuntime.playTone(520, .035, "sine", .06); }
+          if (ratio >= 0.7 && (orb.holdTick || 0) < 2) { orb.holdTick = 2; gameRuntime.playTone(680, .04, "sine", .08); }
           if (orb.hold >= ORB_HOLD_MS) {
             gameRuntime.resolveAnswer(orb);
             break;
           }
-        } else orb.hold = 0;
+        } else { orb.hold = 0; orb.holdTick = 0; }
       }
 
       for (const item of gameRuntime.items) {
@@ -537,6 +554,10 @@ function quitGame() {
       gameRuntime.state.paused = false;
       gameRuntime.state.levelUpPending = false;
       gameRuntime.state.levelUpQueue = 0;
+      gameRuntime.state.hitFlashUntil = 0;
+      lastDashPct = 100;
+      gameRuntime.dashBtn?.classList.remove("cooling");
+      gameRuntime.dashBtn?.style.setProperty("--dash-pct", "100%");
       gameRuntime.levelUpPanel.classList.remove("show");
       gameRuntime.questionBox.style.display = "none";
       gameRuntime.showToast("게임을 종료했습니다.");
@@ -551,9 +572,16 @@ function returnToMainMenu(options) {
       document.body.classList.remove("game-running");
       gameRuntime.stopJoystick();
       gameRuntime.keys[" "] = false;
+      lastDashPct = 100;
+      gameRuntime.dashBtn?.classList.remove("cooling");
+      gameRuntime.dashBtn?.style.setProperty("--dash-pct", "100%");
       gameRuntime.state.paused = false;
       gameRuntime.state.levelUpPending = false;
       gameRuntime.state.levelUpQueue = 0;
+      gameRuntime.state.hitFlashUntil = 0;
+      lastDashPct = 100;
+      gameRuntime.dashBtn?.classList.remove("cooling");
+      gameRuntime.dashBtn?.style.setProperty("--dash-pct", "100%");
       gameRuntime.state.quizActive = false;
 
       gameRuntime.enemies = [];

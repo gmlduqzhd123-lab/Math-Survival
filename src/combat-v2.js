@@ -13,7 +13,7 @@ export function createCombatV2(r,settings){
  let hazards=[],lines=[],lastShield=0;const s=r.state,p=r.player;
  function reset(){hazards=[];lines=[];lastShield=0;s.newWeapons={storm:0,compass:0,fraction:0,lightning:0};s.weaponTimes={};s.evolved={};s.skillReady=0;s.bossKills=0;}
  function evolved(key){if(s.newWeapons[key]>=3&&s.bestCombo>=5){if(!s.evolved[key])r.showToast(WEAPONS[key].evolution+' 진화! (Lv.3 + 최고 5콤보)');s.evolved[key]=true;}return !!s.evolved[key];}
- function damage(amount){if(p.invincible>0)return;if(s.shield>0)s.shield--;else{s.hp-=amount;s.combo=0;}p.invincible=850;r.sfx('hit');}
+ function damage(amount){if(p.invincible>0)return;if(s.shield>0)s.shield--;else{s.hp-=amount;s.combo=0;s.hitFlashUntil=r.gameNow()+260;}p.invincible=850;r.sfx('hit');}
  function skill(){if(!s.running||s.paused||r.gameNow()<s.skillReady)return;s.skillReady=r.gameNow()+14000;const id=s.character;if(r.v3?.content.skill())return;
   if(id==='mage'){s.freezeUntil=r.gameNow()+3000;r.explode(p.x,p.y,350,90,true);}
   else if(id==='guardian'){s.hp=Math.min(s.maxHp,s.hp+45);s.shield=Math.min(8,s.shield+2);r.explode(p.x,p.y,160,50,true);}
@@ -62,6 +62,6 @@ export function createCombatV2(r,settings){
   }
   ctx.strokeStyle=CHARACTERS[s.character||'explorer'].color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(r.worldToScreenX(p.x),r.worldToScreenY(p.y),p.r+7,0,Math.PI*2);ctx.stroke();
  }
- function upgrades(){return Object.entries(WEAPONS).filter(([key])=>s.newWeapons[key]<3).map(([key,w])=>({emoji:w.icon,sprite:WEAPON_SPRITES[key],title:w.name+' '+(s.newWeapons[key]+1)+'단계',desc:w.description+' 이미 있다면 더 강해져요.',tip:'3단계 + 정답 5번 연속 = '+w.evolution,apply(){s.newWeapons[key]++;s.weaponLevel++;}}));}
+ function upgrades(){return Object.entries(WEAPONS).filter(([key])=>s.newWeapons[key]<3).map(([key,w])=>{const cur=s.newWeapons[key]||0;return {emoji:w.icon,sprite:WEAPON_SPRITES[key],badge:cur===0?'NEW':`Lv.${cur}→${cur+1}`,badgeKind:cur===0?'new':'level',title:w.name+' '+(cur+1)+'단계',desc:w.description+' 이미 있다면 더 강해져요.',tip:'3단계 + 정답 5번 연속 = '+w.evolution,apply(){s.newWeapons[key]++;s.weaponLevel++;}};});}
  return {reset,tick,draw,skill,upgrades,hazards:()=>hazards,evolved};
 }

@@ -35,6 +35,7 @@
   <link rel="preload" href="./src/fonts/Jua-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./src/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./src/typography.css">
+  <link rel="stylesheet" href="./src/tokens.css">
   <link rel="stylesheet" href="./src/play-ui.css">
   <link rel="stylesheet" href="./src/cozy-ui.css">
   <link rel="preload" href="./src/fonts/DoHyeon-Title.woff2" as="font" type="font/woff2" crossorigin>
@@ -71,14 +72,15 @@ body.app-booting #wrap{visibility:hidden}
     <div id="activeItems"></div>
     <div id="weaponInfo">🔮 마법구 Lv.1</div>
     <div id="missionInfo">🎯 오늘의 미션 준비 중</div>
-    <div id="achievementPop"></div>
-    <div id="toast"></div>
+    <div id="achievementPop" role="status" aria-live="polite"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
 
     <section id="levelUpPanel" role="dialog" aria-modal="true" aria-labelledby="upgradeTitle">
       <div class="levelCard">
         <h2 id="upgradeTitle">✨ 레벨 업!</h2>
         <div class="subtitle">원하는 카드 하나를 골라요. 고르면 모험이 다시 시작돼요.</div>
         <p class="choiceHint">방향키로 고르고 Enter로 선택 · 마우스 클릭도 가능해요.</p>
+        <div id="levelUpStatus" class="levelUpStatus" aria-live="polite"></div>
         <div id="upgradeChoices" class="upgradeGrid"></div>
       </div>
     </section>
@@ -90,12 +92,12 @@ body.app-booting #wrap{visibility:hidden}
           수학으로 강해지는 나만의 모험. 정답 구슬을 찾고, 귀여운 친구와 함께 여섯 개의 월드를 탐험하세요.
         </div>
 
-        <details class="originalHelp"><summary>📖 게임 설명서</summary><div class="tabs">
-          <button class="tab-btn active" id="tabBtn1" onclick="document.getElementById('tabContent1').classList.add('active'); document.getElementById('tabContent2').classList.remove('active'); document.getElementById('tabBtn1').classList.add('active'); document.getElementById('tabBtn2').classList.remove('active');">🎮 이렇게 놀아요</button>
-          <button class="tab-btn" id="tabBtn2" onclick="document.getElementById('tabContent2').classList.add('active'); document.getElementById('tabContent1').classList.remove('active'); document.getElementById('tabBtn2').classList.add('active'); document.getElementById('tabBtn1').classList.remove('active');">🎁 무기와 아이템</button>
+        <details class="originalHelp"><summary>📖 게임 설명서</summary><div class="tabs" role="tablist" aria-label="게임 설명서 분류">
+          <button type="button" class="tab-btn active" id="tabBtn1" role="tab" aria-selected="true" aria-controls="tabContent1">🎮 이렇게 놀아요</button>
+          <button type="button" class="tab-btn" id="tabBtn2" role="tab" aria-selected="false" aria-controls="tabContent2">🎁 무기와 아이템</button>
         </div>
 
-        <div id="tabContent1" class="tab-content active">
+        <div id="tabContent1" class="tab-content active" role="tabpanel" aria-labelledby="tabBtn1">
           <div class="manualIntro">
             <h3>🌱 처음에는 이것만 해 보세요</h3>
             <ol><li>내 학년을 고르고 <b>게임 시작</b>을 눌러요.</li><li>캐릭터를 움직여 몬스터를 피해요. <b>공격은 알아서 나가요!</b></li><li>수학 문제를 풀고 <b>정답이 적힌 구슬</b>을 찾아가요.</li><li>레벨이 오르면 카드 하나를 골라 더 강해져요.</li></ol>
@@ -124,7 +126,7 @@ body.app-booting #wrap{visibility:hidden}
           </div>
         </div>
 
-        <div id="tabContent2" class="tab-content">
+        <div id="tabContent2" class="tab-content" role="tabpanel" aria-labelledby="tabBtn2">
           <div class="manualIntro">
             <h3>⚔️ 무기는 알아서 공격해요</h3>
             <p>레벨이 오르면 무기를 고르거나 가진 무기를 더 강하게 만들 수 있어요. 무기는 최대 6개, 능력을 키우는 도구도 최대 6개까지 가질 수 있어요.</p>
@@ -193,7 +195,7 @@ body.app-booting #wrap{visibility:hidden}
     <div id="joystickZone">
       <div id="joystickStick"></div>
     </div>
-    <div id="dashBtn" role="button" aria-label="대시">대시</div><span id="moveKeyHint" class="keyHint" aria-hidden="true">이동 <kbd>방향키</kbd> / <kbd>WASD</kbd></span><span id="dashKeyHint" class="keyHint" aria-hidden="true">대시 <kbd>Space</kbd></span><button id="skillBtn">특수 스킬 E</button><div id="playControls"><button id="pauseBtn">⏸ 일시정지</button><button id="playSound">🔊 소리</button></div><div id="answerAccess" aria-label="정답 구슬 접근 버튼"></div><div id="explanation" aria-live="polite"></div>
+    <button type="button" id="dashBtn" aria-label="대시">대시</button><span id="moveKeyHint" class="keyHint" aria-hidden="true">이동 <kbd>방향키</kbd> / <kbd>WASD</kbd></span><span id="dashKeyHint" class="keyHint" aria-hidden="true">대시 <kbd>Space</kbd></span><button id="skillBtn">특수 스킬 E</button><div id="playControls"><button id="pauseBtn">⏸ 일시정지</button><button id="playSound">🔊 소리</button></div><div id="answerAccess" aria-label="정답 구슬 접근 버튼"></div><div id="explanation" aria-live="polite"></div>
   </div>
 
   <script src="./src/startup.js?v=startup-2" onerror="var status=document.getElementById('startupStatus');document.getElementById('loadingPanel').append(status,document.getElementById('repairStartup'));status.hidden=false;status.textContent='게임 파일을 불러오지 못했어요. 연결을 확인하고 새로 불러오기를 눌러 주세요.'; var retry=document.getElementById('repairStartup'); retry.hidden=false; retry.onclick=function(){location.reload();};"></script>

@@ -34,7 +34,7 @@ export function createV2(r,curriculum){
  const settings={reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,low:false,font:1};
  const playUI=createPlayUI(r);
  const store=createStore(),saves=createSaves();let mastery=createMastery(store.data.mastery),lastAutosave=0;
- let config={},student=null,recentTexts=[],answers=[],result=null,reviewTick=0,started=0,shown=0,sessionId='',finished=true,input=null,lastHud=-Infinity,notice='';
+ let config={},student=null,recentTexts=[],answers=[],result=null,reviewTick=0,started=0,shown=0,sessionId='',finished=true,input=null,lastHud=-Infinity,notice='',syncCharacterChips=()=>{};
  const popupResponse=createResponseTimer();let windowActive=true;
  const syncResponseVisibility=()=>popupResponse.setActive(!document.hidden&&windowActive);
  const combat=createCombatV2(r,settings),s=r.state;combat.reset();r.v3=createV3(r,settings);
@@ -72,11 +72,16 @@ export function createV2(r,curriculum){
   <label class="check"><input type="checkbox" id="autoLevel" checked><span class="fitText">단원별 새 문항 5개로 자동 난이도</span></label><small>도형·소수 의미·그래프 비율·가능성 개념 확인은 1단계로 연습합니다.</small>
   </div><p class="playPolicy">⏱️ 게임 시간 무제한 · 전투 수학 문제는 답한 뒤 30초 간격</p><fieldset id="teacherSettings"><legend>수학 탐험 · 교사 설정</legend><label>목표 문항 수<input id="target" type="number" value="10" min="1" max="100"></label><label>탐험 제한 시간(초 · 0은 무제한)<input id="limit" type="number" value="0" min="0" max="1800"></label><small>제한 시간은 0 또는 30~1800초입니다. 정답·오답 모두 목표 문항 수에 포함합니다. 오답 피해 없이 해설을 읽고 다음 문제로 넘어갑니다.</small></fieldset>
   <details class="preferences"><summary>⚙️ 화면·접근성 설정</summary><div class="setupGrid"><label class="check"><input id="reducedMotion" type="checkbox">애니메이션 감소</label><label class="check"><input id="lowPower" type="checkbox">저사양 모드</label><label>문제 글자 크기<select id="fontSize"><option value="1">기본</option><option value="1.15">크게</option><option value="1.3">아주 크게</option></select></label></div></details><div id="historySummary" class="history"></div>`;
-  for(const [id,map]of Object.entries(NEW_WORLDS)){const option=document.createElement('option');option.value=id;option.textContent=map.name;r.mapSelect.append(option);}layout();r.v3.mount();$('questionSub').insertAdjacentHTML('beforebegin','<div id="questionVisual" hidden></div>');syncUnits();restoreSettings();$('questionText').before(readButton('readQuestion',()=>s.problem?.text));document.getElementById('mathPopup')?.querySelector('h2')?.after(readButton('readPopupQuestion',()=>s.problem?.text));r.v3.ui.render();decorateSelects();applySettings();r.setMuted(r.muted);
+  for(const [id,map]of Object.entries(NEW_WORLDS)){const option=document.createElement('option');option.value=id;option.textContent=map.name;r.mapSelect.append(option);}layout();r.v3.mount();$('questionSub').insertAdjacentHTML('beforebegin','<div id="questionVisual" hidden></div>');syncUnits();restoreSettings();const qHint=document.createElement('button');qHint.type='button';qHint.id='quickHintBtn';qHint.className='quickHint';qHint.textContent='💡';qHint.title='힌트 보기';qHint.setAttribute('aria-label','문제 힌트 보기');qHint.addEventListener('pointerdown',e=>e.preventDefault());qHint.addEventListener('click',e=>{e.stopPropagation();r.v3.math.hint();qHint.blur();});$('questionText').before(qHint,readButton('readQuestion',()=>s.problem?.text));document.getElementById('mathPopup')?.querySelector('h2')?.after(readButton('readPopupQuestion',()=>s.problem?.text));r.v3.ui.render();decorateSelects();applySettings();r.setMuted(r.muted);
   const previews=document.createElement('div');previews.className='equipmentPreviews';previews.id='equipmentPreviews';$('v2Setup').querySelector('.setupGrid').after(previews);
   const preview=()=>{const c=CHARACTERS[$('character').value],w=WEAPON_CATALOG[$('startingWeapon').value];previews.innerHTML=`<div class="equipmentPreview">${NEW_CHARACTERS[$('character').value]?`<img class="spriteIcon" src="${portraitURL($('character').value)}" alt="" width="64" height="64">`:spriteMarkup(CHARACTER_GEAR[$('character').value])}<div><small>캐릭터 장비</small><strong>${c.name}</strong><span>${c.description}</span></div></div><div class="equipmentPreview">${spriteMarkup(WEAPON_SPRITES[$('startingWeapon').value])}<div><small>시작 무기</small><strong>${w.name}</strong><span>${w.evolution}으로 성장해요</span></div></div>`;};
   $('character').addEventListener('change',()=>{const c=NEW_CHARACTERS[$('character').value];if(c)$('startingWeapon').value=c.weapon;refreshSelectLabels();});for(const id of ['character','startingWeapon'])$(id).addEventListener('change',preview);preview();
   const guide=document.createElement('div');guide.className='spriteGuide';guide.innerHTML=Object.values(r.itemTypes).filter(item=>item.sprite).map(item=>`<div>${spriteMarkup(item.sprite)}<strong>${item.name}</strong><small>${item.desc}</small></div>`).join('');$('tabContent2').append(guide);
+  const tabBtns=[$('tabBtn1'),$('tabBtn2')],tabPanels=[$('tabContent1'),$('tabContent2')];
+  tabBtns.forEach((btn,idx)=>btn?.addEventListener('click',()=>{
+    tabBtns.forEach((b,j)=>{b.classList.toggle('active',j===idx);b.setAttribute('aria-selected',String(j===idx));});
+    tabPanels.forEach((panel,j)=>panel.classList.toggle('active',j===idx));
+  }));
   $('startPanel').addEventListener('error',e=>{if(e.target.matches?.('.spriteIcon'))e.target.hidden=true;},true);
   for(const id of ['grade','domain'])$(id).addEventListener('change',syncUnits);
   const modeUI=()=>{$('teacherSettings').hidden=!['explore','dungeon'].includes($('mode').value);$('durationLabel').hidden=$('mode').value!=='timed';};$('mode').addEventListener('change',modeUI);modeUI();mountTeacher(r,curriculum,configFromUI);
@@ -117,21 +122,71 @@ export function createV2(r,curriculum){
  for(const id of ['startBtn','startupStatus','repairStartup','configErrors','growthError'])quick.append($(id));
   const settingsPanel=document.createElement('details');settingsPanel.id='homeSettings';
   settingsPanel.innerHTML='<summary>⚙️ 설정 바꾸기</summary>';root.before(settingsPanel);
+  const sound=$('muteBtn'),audioVols=$('audioVolumes'),previews=$('equipmentPreviews'),combatRow=$('difficulty').closest('.row'),teacherSettings=$('teacherSettings'),playPolicy=root.querySelector('.playPolicy'),prefs=root.querySelector('.preferences');
   const collection=document.createElement('details');collection.id='homeCollection';
   collection.innerHTML='<summary>🌟 성장·수집</summary>';collection.append($('v3Home'));
   const teacher=$('teacherTools'),history=$('recordManager'),help=card.querySelector('.originalHelp');
   history.querySelector('summary').after($('historySummary'));
-  settingsPanel.append(root);settingsPanel.append($('difficulty').closest('.row'));
-  const sound=$('muteBtn');sound.textContent=r.muted?'🔇 소리 꺼짐':'🔊 소리 켜짐';
-  settingsPanel.append(sound);
+
+  // Group settings into Adventure / Math / Audio & Display inside #homeSettings.
+  const advGroup=document.createElement('section');advGroup.className='settingsGroup';advGroup.innerHTML='<h3 class="settingsGroupTitle">🗺️ 모험 설정</h3>';
+  const charChips=document.createElement('div');charChips.id='characterChips';charChips.className='charChipGrid';charChips.setAttribute('aria-label','캐릭터 빠른 선택');
+  const advGrid=document.createElement('div');advGrid.className='setupGrid';
+  for(const id of ['character','petSelect','startingWeapon','mode','duration']){
+    const lbl=$(id)?.closest('label');if(lbl)advGrid.append(lbl);
+  }
+  advGroup.append(charChips,advGrid,combatRow);if(previews)advGroup.append(previews);
+
+  const mathGroup=document.createElement('section');mathGroup.className='settingsGroup';mathGroup.innerHTML='<h3 class="settingsGroupTitle">📐 수학 설정</h3>';
+  const mathGrid=document.createElement('div');mathGrid.className='setupGrid';
+  for(const id of ['domain','unit','mathLevel','questionMode','autoLevel']){
+    const lbl=$(id)?.closest('label');if(lbl)mathGrid.append(lbl);
+  }
+  mathGroup.append(mathGrid);if(playPolicy)mathGroup.append(playPolicy);if(teacherSettings)mathGroup.append(teacherSettings);
+
+  const audioGroup=document.createElement('section');audioGroup.className='settingsGroup';audioGroup.innerHTML='<h3 class="settingsGroupTitle">🔊 소리·화면 설정</h3>';
+  sound.textContent=r.muted?'🔇 소리 꺼짐':'🔊 소리 켜짐';
+  audioGroup.append(sound);if(audioVols)audioGroup.append(audioVols);if(prefs)audioGroup.append(prefs);
+
+  root.replaceChildren(advGroup,mathGroup,audioGroup);
+  settingsPanel.append(root);
+
+  syncCharacterChips=()=>{
+    const owned=r.v3.progress.data.characters,cur=$('character').value;
+    charChips.innerHTML=Object.entries(CHARACTERS).map(([id,c])=>{
+      const isOwned=owned.includes(id),active=id===cur,extra=NEW_CHARACTERS[id];
+      const art=extra?`<img class="charChipImg" src="${portraitURL(id)}" alt="">`:`<span class="charChipIcon" aria-hidden="true">${c.icon}</span>`;
+      const meta=isOwned?(active?'선택됨':''):`🔒 ${extra?.unlock||''}G`;
+      return `<button type="button" class="charChip${active?' on':''}${isOwned?'':' locked'}" data-char-chip="${id}" aria-pressed="${active}">${art}<span class="charChipName">${esc(c.name)}</span>${meta?`<small>${meta}</small>`:''}</button>`;
+    }).join('');
+  };
+  charChips.addEventListener('click',e=>{
+    const chip=e.target.closest('[data-char-chip]');if(!chip)return;
+    const id=chip.dataset.charChip;
+    if(r.v3.progress.data.characters.includes(id)){
+      $('character').value=id;$('character').dispatchEvent(new Event('change',{bubbles:true}));syncCharacterChips();
+    }else{
+      const extras=$('homeExtras'),col=$('homeCollection'),unlockDet=col.querySelector('#v3Home details');
+      if(extras)extras.open=true;if(col)col.open=true;if(unlockDet)unlockDet.open=true;
+      const unlockBtn=col?.querySelector(`[data-unlock="${id}"]`);
+      unlockBtn?.scrollIntoView({behavior:settings.reduced?'auto':'smooth',block:'nearest'});unlockBtn?.focus();
+      r.showToast?.(`${CHARACTERS[id].name}은 성장·수집에서 골드로 열 수 있어요!`);
+    }
+  });
+  $('character').addEventListener('change',syncCharacterChips);
+  syncCharacterChips();
+
   const extras=document.createElement('details');extras.id='homeExtras';
   extras.innerHTML='<summary>📚 기록·성장·교사용</summary>';extras.append(collection,history,teacher);
   settingsPanel.after(help,extras);
   card.querySelector('.subtitle').textContent='움직이고, 정답을 찾고, 더 강해져요.';
   for(const paragraph of card.querySelectorAll(':scope > .small:not(.copyright)'))paragraph.remove();
   const summary=()=>{
-   const mode=$('mode').selectedOptions[0]?.textContent||'',unit=$('unit').selectedOptions[0]?.textContent||'';
-   $('quickSummary').textContent=mode+' · '+unit;
+   const mode=($('mode').selectedOptions[0]?.textContent||'').split(' · ')[0];
+   const unit=$('unit').selectedOptions[0]?.textContent||'';
+   const charName=CHARACTERS[$('character').value]?.name||'';
+   const mapName=r.mapSelect.selectedOptions[0]?.textContent||'';
+   $('quickSummary').textContent=[mode,unit,charName,mapName].filter(Boolean).join(' · ');
   };
   $('startPanel').addEventListener('change',summary);summary();
   // Shared assignments still use their original configuration and show a brief confirmation.
@@ -185,7 +240,7 @@ export function createV2(r,curriculum){
  function tick(dt,now){r.v3.tick(dt,now);if(now-lastAutosave>15000){lastAutosave=now;saveRun();}combat.tick(now);if(s.quizActive&&now<s.hintUntil)s.problem.hintUsed=true;
   if(config.mode==='boss'&&!r.enemies.some(e=>e.boss)){if(s.bossKills>=3){const crown=r.items.find(i=>i.type==='bossTreasure');if(!crown||now-crown.born>10000){r.endGame(true);return;}}else{const order=['forest','desert','library','ocean','clockwork','sky'],key=order[(order.indexOf(r.mapSelect.value)+s.bossKills)%order.length];s.currentMapKey=key;s.map=r.MAPS[key];s.worldW=s.map.worldW;s.worldH=s.map.worldH;r.makeDecorations();r.spawnBoss();}}
   if(now-lastHud<200)return;lastHud=now;playUI.sync();$('skillBtn').disabled=now<s.skillReady;$('skillBtn').textContent=now<s.skillReady?'스킬 '+Math.ceil((s.skillReady-now)/1000)+'초':'특수 스킬 E';$('playSound').textContent=r.muted?'🔇 소리':'🔊 소리';
-  const boss=r.enemies.find(e=>e.boss),el=$('bossHUD');el.hidden=!boss;if(boss){el.textContent=boss.name+' · '+Math.max(0,Math.ceil(boss.hp))+' / '+Math.ceil(boss.maxHp);el.style.setProperty('--boss-health',(Math.max(0,boss.hp)/boss.maxHp*100)+'%');}
+  const boss=r.enemies.find(e=>e.boss),el=$('bossHUD');el.hidden=!boss;if(boss){const shieldTag=boss.mathShield>0?(r.canvas.width<420?' · 🛡️×'+boss.mathShield:' · 🛡️×'+boss.mathShield+' (정답으로 해제)'):'';el.textContent=boss.name+' · '+Math.max(0,Math.ceil(boss.hp))+' / '+Math.ceil(boss.maxHp)+shieldTag;el.dataset.shielded=boss.mathShield>0?'1':'0';el.style.setProperty('--boss-health',(Math.max(0,boss.hp)/boss.maxHp*100)+'%');}else delete el.dataset.shielded;
   if(config.mode==='explore')r.missionInfo.textContent='🧭 탐험 '+answers.length+'/'+config.target+'문항 · 시간 무제한';r.updateWeaponInfo();r.weaponInfo.textContent+=' · '+Object.entries(s.newWeapons).filter(([,lvl])=>lvl).map(([key,lvl])=>(s.evolved[key]?WEAPON_CATALOG[key].evolution:WEAPON_CATALOG[key].name)+' Lv.'+lvl).join(' / ');
  }
  function draw(now){combat.draw(now);r.v3.draw(now);}
@@ -197,9 +252,24 @@ export function createV2(r,curriculum){
   r.v3.finish(outcome);result=snapshot(outcome,titles[outcome]);const saved=store.save(result,mastery.units);history();$('resultTitle').textContent=titles[outcome];$('resultText').textContent=(student?studentTag(student)+' · ':'')+(config.mode==='explore'?'수학 탐험 '+answers.length+'/'+config.target+'문항 · 정답률 '+(result.accuracy==null?'응답 없음':result.accuracy+'%'):config.mode==='boss'?'보스 챌린지 '+s.bossKills+'/3 처치':s.map.name+' · '+result.survivalSeconds+'초 생존');
   $('exportCSV').disabled=!result.reviewProblems.length;
   $('exportTableHelp').textContent=result.reviewProblems.length?'위에 나온 틀린 문제·내 답·정답·해설을 엑셀에서 볼 수 있는 파일로 저장해요.':'틀린 문제가 없어 저장할 해설이 없어요.';
-  $('learningReport').innerHTML='<h2>이번 모험의 수학 기록</h2><p>처음 본 문제 '+(result.newAccuracy==null?'없음':result.newAccuracy+'% 맞힘')+' · 다시 푼 문제 '+(result.reviewAccuracy==null?'없음':result.reviewAccuracy+'% 맞힘')+' · 힌트 '+result.hintCount+'번</p><h3>단원별로 맞힌 문제</h3>'+Object.entries(result.units).map(([id,u])=>'<p>'+esc(curriculum.grades.flatMap(g=>g.units).find(x=>x.id===id)?.name||id)+' · '+u.total+'문제 중 '+u.correct+'문제 맞힘</p>').join('')+(result.reviewProblems.length?'<h3>틀린 문제 다시 보기</h3>':'')+result.reviewProblems.map(w=>'<div class="reviewRow"><strong>'+esc(w.text)+'</strong><p>내 답 '+esc(w.selected)+' → 정답 '+esc(w.answer)+'</p><small>'+esc(w.explain)+'</small></div>').join('')+(answers.length===0?'<p>이번에는 푼 문제가 없어요. 다음에는 정답 구슬을 찾아가 봐요!</p>':result.wrong===0?'<p>🎉 이번에 푼 문제를 모두 맞혔어요!</p>':'')+'<p role="status">'+(saved?'이 브라우저에 기록을 저장했습니다.':esc(store.error)+(result.reviewProblems.length?' 틀린 문제와 해설은 아래 버튼으로 저장할 수 있어요.':''))+'</p>';
+  const unitName=id=>curriculum.grades.flatMap(g=>g.units).find(x=>x.id===id)?.name||id;
+  const unitBars=Object.entries(result.units).map(([id,u])=>{const pct=u.total?Math.round(100*u.correct/u.total):0;return '<div class="domainResult"><span>'+esc(unitName(id))+' · '+u.correct+'/'+u.total+' ('+pct+'%)</span><progress value="'+u.correct+'" max="'+u.total+'"></progress></div>';}).join('');
+  let topWrongUnit=null,topWrongCount=0;
+  for(const w of result.reviewProblems){const c=(result.units[w.unit]?.total||0)-(result.units[w.unit]?.correct||0);if(c>=topWrongCount){topWrongCount=c;topWrongUnit=w.unit;}}
+  const retryBtn=topWrongUnit?'<button type="button" id="retryWrongBtn" class="retryWrongBtn">🔁 '+esc(unitName(topWrongUnit))+' 다시 연습하기</button>':'';
+  $('learningReport').innerHTML='<h2>이번 모험의 수학 기록</h2><p>처음 본 문제 '+(result.newAccuracy==null?'없음':result.newAccuracy+'% 맞힘')+' · 다시 푼 문제 '+(result.reviewAccuracy==null?'없음':result.reviewAccuracy+'% 맞힘')+' · 힌트 '+result.hintCount+'번</p><h3>단원별로 맞힌 문제</h3>'+unitBars+retryBtn+(result.reviewProblems.length?'<h3>틀린 문제 다시 보기</h3>':'')+result.reviewProblems.map(w=>'<div class="reviewRow"><strong>'+esc(w.text)+'</strong><p>내 답 '+esc(w.selected)+' → 정답 '+esc(w.answer)+'</p><small>'+esc(w.explain)+'</small></div>').join('')+(answers.length===0?'<p>이번에는 푼 문제가 없어요. 다음에는 정답 구슬을 찾아가 봐요!</p>':result.wrong===0?'<p>🎉 이번에 푼 문제를 모두 맞혔어요!</p>':'')+'<p role="status">'+(saved?'이 브라우저에 기록을 저장했습니다.':esc(store.error)+(result.reviewProblems.length?' 틀린 문제와 해설은 아래 버튼으로 저장할 수 있어요.':''))+'</p>';
+  const retryEl=$('retryWrongBtn');
+  if(retryEl&&topWrongUnit){
+   retryEl.onclick=()=>{
+    for(const g of curriculum.grades){
+     const found=g.units.find(x=>x.id===topWrongUnit);
+     if(found){$('grade').value=String(g.grade);$('domain').value=found.domain;syncUnits();$('unit').value=found.id;syncLevels();$('mode').value='explore';$('mode').dispatchEvent(new Event('change',{bubbles:true}));validate();refreshSelectLabels();break;}
+    }
+    $('gameOverPanel').classList.add('hidden');$('startBtn').click();
+   };
+  }
  }
  function interrupt(){playUI.close();r.v3.math.hide();if(answers.length)finish(false,false,'interrupted');else{finished=true;saves.remove(slotFor(student));r.v3.finish('interrupted');clearInput();store.discardCheckpoint();}}
  function afterAnswer(){playUI.sync();r.v3.modes.answer();checkpoint();if(r.v3.math.afterAnswer())return;if(s.hp<=0){r.endGame(false);return;}if(config.mode==='explore'){s.explanationPending=true;s.paused=true;clearInput();$('continueQuestion').hidden=false;$('continueQuestion').focus();}}
- return {settings,playUI,mount,start,validate,saveRun,suspend,pendingSave,refreshContinue,persistSound:saveSettings,setInput(x){input=x;},clearInput,makeProblem,present,record,orbPositions,reposition,tick,draw,pause,finish,interrupt,afterAnswer,upgrades:()=>[...r.v3.weapons.filterLegacy(combat.upgrades().map(o=>({...o,slot:Object.keys(WEAPONS).find(id=>o.title.startsWith(WEAPONS[id].name))}))),...r.v3.weapons.upgrades()],isCorrect:equivalent,combat,get quizInterval(){return 30000;},get config(){return config;},get answers(){return answers;},get result(){return result;},get store(){return store;},get mastery(){return mastery;}};
+ return {settings,playUI,mount,start,validate,saveRun,suspend,pendingSave,refreshContinue,persistSound:saveSettings,setInput(x){input=x;},clearInput,makeProblem,present,record,orbPositions,reposition,tick,draw,pause,finish,interrupt,afterAnswer,syncCharacterChips:()=>syncCharacterChips(),upgrades:()=>[...r.v3.weapons.filterLegacy(combat.upgrades().map(o=>({...o,slot:Object.keys(WEAPONS).find(id=>o.title.startsWith(WEAPONS[id].name))}))),...r.v3.weapons.upgrades()],isCorrect:equivalent,combat,get quizInterval(){return 30000;},get config(){return config;},get answers(){return answers;},get result(){return result;},get store(){return store;},get mastery(){return mastery;}};
 }

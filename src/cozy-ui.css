@@ -52,7 +52,7 @@ body.simple-play #toast{font-size:16px;font-weight:600;background:#164f44;color:
 .exports .exportChoice p{margin:10px 4px 0;font-size:15px;line-height:1.6;color:#405c53;overflow-wrap:anywhere}
 #playMenu{border:2px solid #b6cdbd;background:#fffdf7}
 body.simple-play.mobile-play #skillBtn{font-size:15px;color:#253e3b;border:2px solid #94b4a3}
-body.simple-play.mobile-play #dashBtn{font-weight:750;color:#38381f;background:#ffdc84;border:2px solid #fff1c4}
+body.simple-play.mobile-play #dashBtn:not(.cooling){font-weight:750;color:#38381f;background:#ffdc84;border:2px solid #fff1c4}
 @media(max-width:600px){
  #startPanel .card{padding:18px;border-radius:24px}
  #startPanel .subtitle{margin:10px 0 16px;font-size:16px}
@@ -101,3 +101,43 @@ body.reduce-motion #questionBox.newQuestion{animation:none}
 @media(max-width:600px){#gameOverPanel .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#gameOverPanel .info{padding:10px 12px}}
 /* Graph questions with the read-aloud button need a little more room on small phones. */
 @media(orientation:portrait){body.simple-play #learningArea:has(#questionVisual:not([hidden])){max-height:36dvh}}
+
+/* P0-P2 Visual Unification (adventure board cards, tabs, popups, hints, teacher tools, results) */
+#playMenu,.levelCard,#mathPopup .card,#merchantPopup .card,#gameOverPanel .card{background:var(--bg-card,#fffaf0);border:3px solid var(--border-forest,#2f4a2e);border-radius:var(--radius-lg,24px);box-shadow:var(--shadow-lg,0 6px 0 #2f4a2e,0 16px 34px #1d3a4a2e);color:var(--ink,#253e3b)}
+#startPanel .tab-btn{background:#edf5e6;color:var(--ink-forest,#2f4a2e);border:2px solid var(--border-forest,#2f4a2e);box-shadow:var(--shadow-sm,0 3px 0 #2f4a2e);border-radius:12px;font-weight:800;text-shadow:none}
+#startPanel .tab-btn.active{background:var(--accent-gold,#f2b33d);color:#3b2605;border-color:var(--border-forest,#2f4a2e);box-shadow:0 2px 0 var(--border-forest,#2f4a2e)}
+#bossHUD[data-shielded="1"]{border:2px solid var(--accent-blue,#2666b0);box-shadow:0 2px 0 #1c4c85;color:#1d3557;font-weight:800}
+#questionBox .quickHint{float:right;margin:0 0 2px 4px;padding:2px 6px;min-height:36px;min-width:38px;border:2px solid #d9ab43;border-radius:999px;background:#fffdf3;color:#5b4613;font-size:18px;line-height:1;cursor:pointer;box-shadow:none}
+.levelUpStatus{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:8px 0 2px;font-size:13px;font-weight:750;color:var(--ink-forest,#2f4a2e)}
+.levelUpStatus .slotPill,.levelUpStatus .queuePill{padding:3px 10px;border-radius:999px;border:2px solid #b6cdbd;background:#edf5e6}
+.levelUpStatus .queuePill{background:#fff0c8;border-color:#d9ab43;color:#6f4506}
+.upgradeBtn .cardBadge{display:inline-block;margin:0 auto 6px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:850;background:#e5f4d8;color:#1f5a35;border:1px solid #96c4a4}
+.upgradeBtn .cardBadge.is-new{background:#dcefff;color:#12457a;border-color:#8bb9e6}
+.upgradeBtn .cardBadge.is-synergy{background:#fff0c8;color:#7a4308;border-color:#e0ad48}
+.upgradeBtn .cardBadge.is-break{background:#fde7d8;color:#8a2f1f;border-color:#e09a84}
+.merchantStats{margin:4px 0 8px;padding:6px 10px;border-radius:12px;background:#eef5ec;border:1px solid #c4d6cd;font-size:14px;font-weight:750;color:var(--ink-forest,#2f4a2e);text-align:center}
+#merchantPopup .catalogGrid button{line-height:1.35;font-size:15px}
+#merchantPopup .catalogGrid button small{display:block;margin-top:4px;font-size:12px;font-weight:700;color:#6c4e18}
+#merchantPopup .catalogGrid button:disabled small{color:#7a2e22}
+#merchantPopup #closeMerchant{margin-top:10px;width:100%}
+#popupOptions button[data-state="correct"]{background:#e4f7ea;border-color:#1f6e3f;color:#134e2a;box-shadow:0 3px 0 #1f6e3f;opacity:1}
+#popupOptions button[data-state="correct"]::after{content:' ✅'}
+#popupOptions button[data-state="wrong"]{background:#fdeaea;border-color:#c6362b;color:#7a1f18;box-shadow:0 3px 0 #c6362b;opacity:1}
+#popupOptions button[data-state="wrong"]::after{content:' ✕'}
+#popupExplain[data-result="correct"]{padding:8px 12px;border-radius:12px;background:#e8f7ec;border:2px solid #6cbf86;color:#1f5a35;font-weight:750}
+#popupExplain[data-result="wrong"]{padding:8px 12px;border-radius:12px;background:#fdecec;border:2px solid #e29a9a;color:#7a2a2a;font-weight:750}
+.retryWrongBtn{width:100%;min-height:48px;margin:10px 0;background:#2e7d3a;color:#fff;border:2px solid #1f5727;box-shadow:0 4px 0 #1f5727;font-size:16px;font-weight:800}
+.teacherTaskActions{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.teacherTaskActions button{flex:1 1 140px;min-height:44px}
+.teacherQRDialog{border:3px solid var(--border-forest,#2f4a2e);border-radius:22px;background:var(--bg-card,#fffaf0);padding:20px;width:min(420px,92vw);text-align:center;box-shadow:var(--shadow-lg)}
+.teacherQRDialog::backdrop{background:#12382ec7}
+.teacherQRDialog svg{display:block;width:min(280px,70vw);height:auto;margin:12px auto;border-radius:12px;border:2px solid #d5e2c9;background:#fff}
+.teacherQRDialog .qrUrl{font-size:12px;word-break:break-all;color:var(--ink-muted,#425d53);margin:8px 0 12px}
+.classSummaryCard{padding:10px 12px;border-radius:14px;background:#eef5ec;border:2px solid #b6cdbd;font-weight:750;margin:8px 0}
+.classSectionTitle{margin:12px 0 6px;font-size:15px;font-weight:800;color:var(--ink-forest,#2f4a2e)}
+.weakConceptRow{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:#fff6ea;border:1px solid #e6c69c;margin:5px 0;font-size:13px}
+.weakConceptBar{height:7px;border-radius:999px;background:#e9e0d0;overflow:hidden}
+.weakConceptBar span{display:block;height:100%;background:#d9483b}
+.classTable{width:100%;border-collapse:collapse;margin:6px 0;font-size:13px;background:#fffdf7}
+.classTable th,.classTable td{border:1px solid #c4d6cd;padding:6px 8px;text-align:center}
+.classTable th{background:#e5f4d8;color:var(--ink-forest,#2f4a2e)}

@@ -29,6 +29,9 @@ export function createPlayUI(r){
  function pauseChanged(){if(r.state.paused&&!dialog.open){dialog.showModal();$('resumePlay').focus();}else if(!r.state.paused&&dialog.open){close();$('pauseBtn').focus();}$('pauseBtn').setAttribute('aria-expanded',String(dialog.open));}
  function sync(){const s=r.state,cfg=r.v2.config;syncTopInset();guardOrientation();
   $('healthMeter').max=s.maxHp||120;$('healthMeter').value=Math.max(0,s.hp||0);$('experienceMeter').value=Number($('exp').textContent)||0;$('compactEnergy').textContent='🔋 '+Math.floor(s.mathEnergy||0);
+  const shieldChip=$('compactShield');if(shieldChip){shieldChip.hidden=!(s.shield>0);if(s.shield>0)shieldChip.textContent='🛡️ '+s.shield;}
+  const comboChip=$('compactCombo');if(comboChip){comboChip.hidden=!(s.combo>=2);if(s.combo>=2){comboChip.textContent='🔥 '+s.combo;comboChip.classList.toggle('fever',r.gameNow()<(s.feverUntil||0));}}
+  $('healthStatus')?.classList.toggle('low-hp',s.hp>0&&s.hp/(s.maxHp||120)<=0.3);
   const answering=s.quizActive&&!s.mathPopup;$('questionBox').hidden=!answering;$('answerBar').hidden=!(answering&&(cfg.mode==='explore'||prefs.answers==='buttons'));
   $('learningArea').hidden=!(answering||(!s.mathPopup&&($('explanation').textContent||s.explanationPending)));
   document.body.classList.toggle('learning-visible',!$('learningArea').hidden);
@@ -51,7 +54,7 @@ export function createPlayUI(r){
   const stats=document.createElement('div');stats.id='detailedStats';for(const id of ['score','weaponLevel','combo','shield','time'])stats.append($(id).parentElement);
   $('gameDetails').append(stats,$('v3HUD'));dialog.append($('gameDetails'));$('gameDetails').querySelector('summary').textContent='미션·장비·상세 기록';
   $('assistLabel').hidden=true;$('playPreferences').append($('assistLabel'));
-  const hp=$('hp').parentElement,level=$('level').parentElement;hp.id='healthStatus';hp.insertAdjacentHTML('beforeend','<progress id="healthMeter" aria-label="체력" value="120" max="120"></progress>');level.id='levelStatus';level.append($('exp').parentElement);level.insertAdjacentHTML('beforeend','<progress id="experienceMeter" aria-label="경험치" value="0" max="100"></progress><span id="compactEnergy" title="수학 에너지">🔋 0</span>');
+  const hp=$('hp').parentElement,level=$('level').parentElement;hp.id='healthStatus';hp.insertAdjacentHTML('beforeend','<span id="compactShield" class="hudChip shieldChip" hidden title="보호막"></span><progress id="healthMeter" aria-label="체력" value="120" max="120"></progress>');level.id='levelStatus';level.append($('exp').parentElement);level.insertAdjacentHTML('beforeend','<progress id="experienceMeter" aria-label="경험치" value="0" max="100"></progress><span id="compactCombo" class="hudChip comboChip" hidden title="연속 정답 콤보"></span><span id="compactEnergy" title="수학 에너지">🔋 0</span>');
   $('playfield').append($('toast'));
   $('gameHeader').append($('pauseBtn'));$('playControls').remove();$('pauseBtn').textContent='☰';$('pauseBtn').setAttribute('aria-label','게임 메뉴 및 일시정지');$('pauseBtn').setAttribute('aria-controls','playMenu');$('pauseBtn').setAttribute('aria-expanded','false');
   $('resumePlay').onclick=()=>r.v2.pause();dialog.addEventListener('cancel',e=>{e.preventDefault();r.v2.pause();});dialog.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation();});
@@ -64,8 +67,9 @@ export function createPlayUI(r){
   if(mobileControls.addEventListener)mobileControls.addEventListener('change',placeControls);else mobileControls.addListener(placeControls);
   placeControls();
   const guard=document.createElement('dialog');guard.id='rotateGuard';guard.setAttribute('aria-labelledby','rotateTitle');
-  guard.innerHTML='<div class="rotateBody"><div class="rotatePhone" aria-hidden="true">📱</div><h2 id="rotateTitle">휴대폰을 가로로 돌려 주세요</h2><p>가로로 돌리면 게임이 바로 이어져요.</p></div>';
+  guard.innerHTML='<div class="rotateBody"><div class="rotatePhone" aria-hidden="true">📱</div><h2 id="rotateTitle">휴대폰을 가로로 돌려 주세요</h2><p>가로로 돌리면 게임이 바로 이어져요.</p><p class="rotateHint">화면 회전이 잠겨 있다면 아래 버튼으로 돌아갈 수 있어요.</p><button type="button" id="rotateHomeBtn">🏠 첫 화면으로 돌아가기</button></div>';
   guard.addEventListener('cancel',e=>e.preventDefault());document.body.append(guard);
+  $('rotateHomeBtn').addEventListener('click',()=>{rotatePaused=false;if(guard.open)guard.close();r.returnToMainMenu({save:true});});
   if(phonePortrait.addEventListener)phonePortrait.addEventListener('change',guardOrientation);else phonePortrait.addListener(guardOrientation);
  }
  return {mount,sync,syncTopInset,guardOrientation,pauseChanged,close,startFullscreen,exitFullscreen,get fullscreen(){return isFullscreen();},get isOpen(){return dialog.open;},get mapVisible(){return prefs.map;}};

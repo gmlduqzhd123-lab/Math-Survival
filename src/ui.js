@@ -181,12 +181,25 @@ function openLevelUpPanel() {
       gameRuntime.v2.clearInput();
       gameRuntime.levelUpPanel.classList.add("show");
       gameRuntime.upgradeChoices.innerHTML = "";
+      const statusEl = document.getElementById("levelUpStatus");
+      if (statusEl) {
+        const parts = [];
+        if (gameRuntime.v3) {
+          parts.push(`<span class="slotPill">⚔️ 무기 ${Object.keys(gameRuntime.v3.weapons.levels).length}/6</span>`);
+          parts.push(`<span class="slotPill">✨ 능력 ${Object.keys(gameRuntime.v3.weapons.passives).length}/6</span>`);
+        }
+        if (gameRuntime.state.levelUpQueue > 1) {
+          parts.push(`<span class="queuePill">남은 선택 ${gameRuntime.state.levelUpQueue}회</span>`);
+        }
+        statusEl.innerHTML = parts.join("");
+      }
 
       const options = gameRuntime.upgradeOptions();
       options.forEach(option => {
         const btn = document.createElement("button");
         btn.className = "upgradeBtn";
-        btn.innerHTML = `<span class="emoji">${option.sprite?spriteMarkup(option.sprite):option.emoji}</span><span class="title">${option.title}</span><span class="desc">${option.desc}</span>${option.tip?`<span class="tip">✨ ${option.tip}</span>`:""}`;
+        const badgeCls = option.badgeKind === "new" ? " is-new" : option.badgeKind === "synergy" ? " is-synergy" : option.badgeKind === "break" ? " is-break" : "";
+        btn.innerHTML = `${option.badge ? `<span class="cardBadge${badgeCls}">${option.badge}</span>` : ""}<span class="emoji">${option.sprite?spriteMarkup(option.sprite):option.emoji}</span><span class="title">${option.title}</span><span class="desc">${option.desc}</span>${option.tip?`<span class="tip">✨ ${option.tip}</span>`:""}`;
         btn.addEventListener("click", () => gameRuntime.chooseUpgrade(option));
         gameRuntime.upgradeChoices.appendChild(btn);
       });

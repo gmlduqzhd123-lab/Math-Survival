@@ -320,7 +320,7 @@ function drawEnemy(e, now) {
       // Monsters get a ground shadow, a dark outline and a red health bar: things to avoid never look like floor art or pickups.
       const size=e.r*2.7;
       if(e.species){gameRuntime.ctx.fillStyle='rgba(8,12,10,.42)';gameRuntime.ctx.beginPath();gameRuntime.ctx.ellipse(sx,sy+size*.4,size*.4,size*.11,0,0,Math.PI*2);gameRuntime.ctx.fill();}
-      if(e.species&&drawAnimation(gameRuntime.ctx,'enemy-'+e.species,sx,sy,size,now,{reduced:gameRuntime.v2.settings.reduced,outline:'#1b1020'})){const ctx=gameRuntime.ctx;if(e.elite){ctx.strokeStyle='#f9ce66';ctx.lineWidth=3;ctx.beginPath();ctx.arc(sx,sy,e.r+5,0,Math.PI*2);ctx.stroke();}if(e.windupUntil>now){ctx.strokeStyle='#fde047';ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+Math.cos(e.aim)*140,sy+Math.sin(e.aim)*140);ctx.stroke();}drawEnemyBar(e,sx,sy-size*.5-6);return;}
+      if(e.species&&drawAnimation(gameRuntime.ctx,'enemy-'+e.species,sx,sy,size,now,{reduced:gameRuntime.v2.settings.reduced,outline:'#1b1020'})){const ctx=gameRuntime.ctx;if(e.boss&&e.mathShield>0){ctx.save();ctx.strokeStyle='#38bdf8';ctx.lineWidth=3.5;ctx.setLineDash([7,5]);ctx.lineDashOffset=gameRuntime.v2.settings.reduced?0:-now/45;ctx.beginPath();ctx.arc(sx,sy,e.r+22,0,Math.PI*2);ctx.stroke();ctx.restore();}if(e.elite){ctx.strokeStyle='#f9ce66';ctx.lineWidth=3;ctx.beginPath();ctx.arc(sx,sy,e.r+5,0,Math.PI*2);ctx.stroke();}if(e.windupUntil>now){ctx.strokeStyle='#fde047';ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+Math.cos(e.aim)*140,sy+Math.sin(e.aim)*140);ctx.stroke();}drawEnemyBar(e,sx,sy-size*.5-6);if(e.boss&&e.mathShield>0)drawBossShieldBadge(ctx,sx,sy-size*.5-14,e.mathShield);return;}
       gameRuntime.ctx.save();
       gameRuntime.ctx.translate(sx, sy);
       if (now < gameRuntime.state.freezeUntil) gameRuntime.ctx.globalAlpha = 0.72;
@@ -330,6 +330,17 @@ function drawEnemy(e, now) {
         gameRuntime.ctx.beginPath();
         gameRuntime.ctx.arc(0, 0, e.r + 18 + Math.sin(now/180)*4, 0, Math.PI * 2);
         gameRuntime.ctx.fill();
+        if (e.mathShield > 0) {
+          gameRuntime.ctx.save();
+          gameRuntime.ctx.strokeStyle = "#38bdf8";
+          gameRuntime.ctx.lineWidth = 3.5;
+          gameRuntime.ctx.setLineDash([7, 5]);
+          gameRuntime.ctx.lineDashOffset = gameRuntime.v2.settings.reduced ? 0 : -now / 45;
+          gameRuntime.ctx.beginPath();
+          gameRuntime.ctx.arc(0, 0, e.r + 22, 0, Math.PI * 2);
+          gameRuntime.ctx.stroke();
+          gameRuntime.ctx.restore();
+        }
       }
 
       gameRuntime.ctx.fillStyle = "rgba(8,12,10,.42)";
@@ -395,6 +406,20 @@ function drawEnemy(e, now) {
 
       if(e.species&&MONSTERS[e.species]){gameRuntime.ctx.save();gameRuntime.ctx.font='14px Segoe UI Emoji';gameRuntime.ctx.textAlign='center';gameRuntime.ctx.fillText(MONSTERS[e.species].icon,sx,sy-e.r-5);if(e.windupUntil>now){gameRuntime.ctx.strokeStyle='#fde047';gameRuntime.ctx.lineWidth=3;gameRuntime.ctx.beginPath();gameRuntime.ctx.moveTo(sx,sy);gameRuntime.ctx.lineTo(sx+Math.cos(e.aim)*140,sy+Math.sin(e.aim)*140);gameRuntime.ctx.stroke();}gameRuntime.ctx.restore();}
       drawEnemyBar(e, sx, sy - e.r - 8);
+      if (e.boss && e.mathShield > 0) drawBossShieldBadge(gameRuntime.ctx, sx, sy - e.r - 40, e.mathShield);
+    }
+
+function drawBossShieldBadge(ctx, sx, y, count) {
+      ctx.save();
+      ctx.font = "900 12px Pretendard Variable, Malgun Gothic, sans-serif";
+      ctx.textAlign = "center";
+      ctx.strokeStyle = "#1b1020";
+      ctx.lineWidth = 4;
+      const text = "🛡️×" + count;
+      ctx.strokeText(text, sx, y);
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillText(text, sx, y);
+      ctx.restore();
     }
 
 function drawEnemyBar(e, sx, y) {
@@ -472,8 +497,32 @@ function drawMiniMap() {
 
       gameRuntime.ctx.fillStyle = "#fb7185";
       gameRuntime.enemies.slice(0, 50).forEach(e => {
+        if (e.boss) return;
         gameRuntime.ctx.fillRect(x + (e.x / gameRuntime.state.worldW) * w - 1, y + (e.y / gameRuntime.state.worldH) * h - 1, 2, 2);
       });
+      if (gameRuntime.state.quizActive && !gameRuntime.state.mathPopup) {
+        for (const orb of gameRuntime.answerOrbs) {
+          const ox = x + (orb.x / gameRuntime.state.worldW) * w, oy = y + (orb.y / gameRuntime.state.worldH) * h;
+          gameRuntime.ctx.fillStyle = "#38bdf8";
+          gameRuntime.ctx.strokeStyle = "#ffffff";
+          gameRuntime.ctx.lineWidth = 1;
+          gameRuntime.ctx.beginPath(); gameRuntime.ctx.arc(ox, oy, 2.8, 0, Math.PI * 2); gameRuntime.ctx.fill(); gameRuntime.ctx.stroke();
+        }
+      }
+      for (const item of gameRuntime.items) {
+        if (item.type !== "bossTreasure") continue;
+        const ix = x + (item.x / gameRuntime.state.worldW) * w, iy = y + (item.y / gameRuntime.state.worldH) * h;
+        gameRuntime.ctx.fillStyle = "#facc15";
+        gameRuntime.ctx.beginPath(); gameRuntime.ctx.arc(ix, iy, 3.8, 0, Math.PI * 2); gameRuntime.ctx.fill();
+      }
+      for (const e of gameRuntime.enemies) {
+        if (!e.boss) continue;
+        const bx = x + (e.x / gameRuntime.state.worldW) * w, by = y + (e.y / gameRuntime.state.worldH) * h;
+        gameRuntime.ctx.fillStyle = "#ef4444";
+        gameRuntime.ctx.strokeStyle = "#fde047";
+        gameRuntime.ctx.lineWidth = 1.5;
+        gameRuntime.ctx.beginPath(); gameRuntime.ctx.arc(bx, by, 4.2, 0, Math.PI * 2); gameRuntime.ctx.fill(); gameRuntime.ctx.stroke();
+      }
 
       gameRuntime.ctx.strokeStyle = "#93c5fd";
       gameRuntime.ctx.lineWidth = 1;
@@ -624,19 +673,21 @@ function draw() {
         const sx = gameRuntime.worldToScreenX(orb.x), sy = gameRuntime.worldToScreenY(orb.y);
         const hint = gameRuntime.gameNow() < gameRuntime.state.hintUntil && orb.correct;
         const pulse = gameRuntime.v2.settings.reduced ? 0 : Math.sin(orb.pulse) * (hint ? 7 : 4);
+        const holdRatio = orb.hold > 0 ? Math.min(1, orb.hold / ORB_HOLD_MS) : 0;
+        const drawR = orb.r * (1 + (still ? 0 : 0.08 * holdRatio));
 
         gameRuntime.ctx.fillStyle = hint ? "rgba(250,204,21,.25)" : "rgba(56,189,248,.20)";
         gameRuntime.ctx.beginPath();
-        gameRuntime.ctx.arc(sx, sy, orb.r + 12 + pulse, 0, Math.PI * 2);
+        gameRuntime.ctx.arc(sx, sy, drawR + 12 + pulse, 0, Math.PI * 2);
         gameRuntime.ctx.fill();
 
-        const grad = gameRuntime.ctx.createRadialGradient(sx - 10, sy - 10, 4, sx, sy, orb.r);
+        const grad = gameRuntime.ctx.createRadialGradient(sx - 10, sy - 10, 4, sx, sy, drawR);
         grad.addColorStop(0, "#ffffff");
         grad.addColorStop(0.35, hint ? "#fde68a" : "#bae6fd");
         grad.addColorStop(1, hint ? "#f59e0b" : "#38bdf8");
         gameRuntime.ctx.fillStyle = grad;
         gameRuntime.ctx.beginPath();
-        gameRuntime.ctx.arc(sx, sy, orb.r + pulse * 0.3, 0, Math.PI * 2);
+        gameRuntime.ctx.arc(sx, sy, drawR + pulse * 0.3, 0, Math.PI * 2);
         gameRuntime.ctx.fill();
 
         gameRuntime.ctx.strokeStyle = hint ? "#fef3c7" : "rgba(255,255,255,.82)";
@@ -644,10 +695,15 @@ function draw() {
         gameRuntime.ctx.stroke();
 
         if (orb.hold > 0) {
+          gameRuntime.ctx.strokeStyle = "rgba(255,255,255,.45)";
+          gameRuntime.ctx.lineWidth = 7;
+          gameRuntime.ctx.beginPath();
+          gameRuntime.ctx.arc(sx, sy, drawR + 8, 0, Math.PI * 2);
+          gameRuntime.ctx.stroke();
           gameRuntime.ctx.strokeStyle = "#16a34a";
           gameRuntime.ctx.lineWidth = 7;
           gameRuntime.ctx.beginPath();
-          gameRuntime.ctx.arc(sx, sy, orb.r + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, orb.hold / ORB_HOLD_MS));
+          gameRuntime.ctx.arc(sx, sy, drawR + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * holdRatio);
           gameRuntime.ctx.stroke();
         }
 
@@ -785,6 +841,98 @@ function draw() {
         gameRuntime.ctx.fillText(ft.text, sx, sy);
       }
       gameRuntime.ctx.globalAlpha = 1;
+
+      if (gameRuntime.state.running) {
+        const ctx = gameRuntime.ctx, s = gameRuntime.state;
+        const pillPath = (x, y, w, h, rad) => {
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(x, y, w, h, rad);
+          else ctx.rect(x, y, w, h);
+        };
+        const drawOffscreenMarker = (wx, wy, label, fill, stroke) => {
+          const sx = gameRuntime.worldToScreenX(wx), sy = gameRuntime.worldToScreenY(wy);
+          const top = (gameRuntime.viewport.top || 0) + 18;
+          const bottomPad = document.body.classList.contains('mobile-play') ? 82 : 18;
+          const maxY = gameRuntime.canvas.height - bottomPad, maxX = gameRuntime.canvas.width - 18;
+          if (sx >= 0 && sx <= gameRuntime.canvas.width && sy >= top - 18 && sy <= gameRuntime.canvas.height) return;
+          const cx = gameRuntime.canvas.width / 2, cy = (top + maxY) / 2;
+          const ang = Math.atan2(sy - cy, sx - cx);
+          const mx = gameRuntime.clamp(sx, 24, maxX - 6), my = gameRuntime.clamp(sy, top + 6, maxY - 6);
+          ctx.save();
+          ctx.translate(mx, my);
+          ctx.save();
+          ctx.rotate(ang);
+          ctx.fillStyle = fill;
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(11, 0); ctx.lineTo(-7, -7); ctx.lineTo(-4, 0); ctx.lineTo(-7, 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+          if (label) {
+            ctx.font = "800 12px Pretendard Variable, Malgun Gothic, sans-serif";
+            const tw = ctx.measureText(label).width;
+            const lx = mx > gameRuntime.canvas.width * 0.72 ? -tw - 22 : mx < gameRuntime.canvas.width * 0.28 ? 14 : -tw / 2 - 6;
+            const ly = my > maxY - 26 ? -26 : my < top + 24 ? 14 : -10;
+            ctx.fillStyle = "rgba(15, 23, 42, .88)";
+            pillPath(lx, ly, tw + 12, 20, 999);
+            ctx.fill();
+            ctx.strokeStyle = fill;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.fillStyle = "#fffdf7";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            ctx.fillText(label, lx + 6, ly + 10);
+          }
+          ctx.restore();
+        };
+        for (const e of gameRuntime.enemies) if (e.boss && e.hp > 0) drawOffscreenMarker(e.x, e.y, "👑 보스", "#fb7185", "#1b1020");
+        for (const item of gameRuntime.items) if (item.type === "bossTreasure") drawOffscreenMarker(item.x, item.y, "👑 왕관", "#facc15", "#78350f");
+        if (s.quizActive && !s.mathPopup) {
+          for (const orb of gameRuntime.answerOrbs) drawOffscreenMarker(orb.x, orb.y, String(orb.value), "#38bdf8", "#082f49");
+        }
+        const drawTopPill = (text, bg, fg, border) => {
+          ctx.save();
+          ctx.font = "700 13px Pretendard Variable, Malgun Gothic, sans-serif";
+          const tw = ctx.measureText(text).width, pw = Math.min(gameRuntime.canvas.width - 24, tw + 22);
+          const px = gameRuntime.canvas.width / 2 - pw / 2, py = (gameRuntime.viewport.top || 0) + 60;
+          ctx.fillStyle = bg;
+          pillPath(px, py, pw, 26, 999);
+          ctx.fill();
+          ctx.strokeStyle = border;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = fg;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(text, gameRuntime.canvas.width / 2, py + 13);
+          ctx.restore();
+        };
+        if (s.quizActive && !s.mathPopup && s.mode !== "explore" && s.correct === 0 && s.wrong === 0 && gameRuntime.answerOrbs.length > 0) {
+          drawTopPill("💡 정답 구슬 위에 잠깐 멈춰요!", "rgba(255, 250, 240, .92)", "#2f4a2e", "#2e7d3a");
+        } else if (!s.quizActive && !s.mathPopup && s.mode !== "explore" && s.lastQuiz > 0) {
+          const rem = Math.max(0, Math.ceil((gameRuntime.v2.quizInterval - (now - s.lastQuiz)) / 1000));
+          if (rem > 0 && rem <= 30) drawTopPill("📝 다음 문제 " + rem + "초", "rgba(15, 23, 42, .72)", "#fffdf7", "#93c5fd");
+        }
+        if (now < (s.hitFlashUntil || 0) && !still) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(220, 38, 38, ${Math.min(0.45, ((s.hitFlashUntil - now) / 260) * 0.45)})`;
+          ctx.lineWidth = 18;
+          ctx.strokeRect(0, 0, gameRuntime.canvas.width, gameRuntime.canvas.height);
+          ctx.restore();
+        }
+        if (s.hp > 0 && s.hp / (s.maxHp || 120) <= 0.3) {
+          const pulse = still ? 0.38 : 0.24 + 0.2 * (0.5 + 0.5 * Math.sin(now / 180));
+          ctx.save();
+          ctx.strokeStyle = `rgba(220, 38, 38, ${pulse})`;
+          ctx.lineWidth = 8;
+          ctx.strokeRect(0, 0, gameRuntime.canvas.width, gameRuntime.canvas.height);
+          ctx.restore();
+        }
+      }
 
       gameRuntime.drawMiniMap();
 
