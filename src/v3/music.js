@@ -8,3 +8,30 @@ export const TRACKS={
  sky:{name:'도형의 날개',tempo:220,voice:'triangle',lead:[74,78,81,85,86,85,81,78,76,79,83,86,88,86,83,79],bass:[50,50,55,55,52,52,57,57]}
 };
 export const frequency=midi=>440*2**((midi-69)/12);
+
+export function createWorldSynth(context,target,getWorldKey){
+ let timer=null,step=0,active=false;
+ function note(freq,dur,type,vol){
+  try{
+   const osc=context.createOscillator(),gain=context.createGain(),now=context.currentTime;
+   osc.type=type;osc.frequency.value=freq;
+   osc.connect(gain);gain.connect(target);
+   gain.gain.setValueAtTime(0.0001,now);
+   gain.gain.exponentialRampToValueAtTime(Math.max(0.001,vol),now+0.02);
+   gain.gain.exponentialRampToValueAtTime(0.0001,now+dur);
+   osc.start(now);osc.stop(now+dur+0.03);
+  }catch{}
+ }
+ function tick(){
+  if(!active)return;
+  if(context.state!=='running'){timer=setTimeout(tick,250);return;}
+  const track=TRACKS[getWorldKey?.()]||TRACKS.forest,dur=Math.max(0.14,(track.tempo*0.85)/1000);
+  note(frequency(track.lead[step%track.lead.length]),dur,track.voice,0.34);
+  if(step%2===0)note(frequency(track.bass[Math.floor(step/2)%track.bass.length]),dur*1.7,'triangle',0.22);
+  step=(step+1)%16;
+  timer=setTimeout(tick,track.tempo);
+ }
+ function start(){if(active)return;active=true;tick();}
+ function stop(){active=false;if(timer){clearTimeout(timer);timer=null;}}
+ return {start,stop,get active(){return active;}};
+}

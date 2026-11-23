@@ -36,5 +36,5 @@ export function applyRun(r,save){
 export function describe(save){
  const c=save.v2.config,s=save.state,minutes=Math.floor((s.time||0)/60),seconds=Math.floor((s.time||0)%60);
  const when=new Date(save.savedAt);
- return {grade:c.grade+'학년',level:'레벨 '+s.level,time:(minutes?minutes+'분 ':'')+seconds+'초',saved:Number.isFinite(when.getTime())?(when.getMonth()+1)+'월 '+when.getDate()+'일 '+String(when.getHours()).padStart(2,'0')+':'+String(when.getMinutes()).padStart(2,'0'):''};
+ return {grade:c.grade+'학년',level:'레벨 '+s.level,character:c.character,map:s.currentMapKey||c.map,hp:Math.max(0,Math.ceil(s.hp||0))+'/'+Math.ceil(s.maxHp||120),time:(minutes?minutes+'분 ':'')+seconds+'초',saved:Number.isFinite(when.getTime())?(when.getMonth()+1)+'월 '+when.getDate()+'일 '+String(when.getHours()).padStart(2,'0')+':'+String(when.getMinutes()).padStart(2,'0'):''};
 }

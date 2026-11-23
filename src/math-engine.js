@@ -86,6 +86,17 @@ export function generateProblem(config,curriculum,rng){
  if(type==='percent')candidates.push([x*y,'no-hundred-division'],[y-x,'subtract-instead']);
  if(type==='ratio')candidates.push([y+z,'add-factor'],[y,'no-scale']);
  if(type==='shapes')candidates.push([x-1,'miss-one-edge'],[x+1,'extra-edge']);
+ if(type==='decimalSubtract')candidates.push([(x+y)/10**z,'add-instead'],[Math.abs(x-y),'decimal-place']);
+ if(type==='decimalPlace')candidates.push([x*10,'ten-scale'],[10-x,'complement-ten']);
+ if(type==='fractionSubtract')candidates.push([frac(x+y,z),'add-instead'],[frac(Math.abs(x-y),z+1),'wrong-denominator']);
+ if(type==='unlikeSubtract')candidates.push([frac(x*w+z*y,y*w),'add-instead'],[frac(Math.abs(x-z),Math.abs(y-w)||y*w),'subtract-denominators']);
+ if(type==='tableCount'||type==='pictureGraph'||type==='barGraph')candidates.push([Math.abs(x-y),'subtract-instead'],[x*y,'multiply-instead']);
+ if(type==='lineGraph')candidates.push([x,'read-morning-instead'],[y,'read-diff-instead']);
+ if(type==='percentGraph')candidates.push([x,'repeat-given'],[Math.abs(50-x),'half-instead']);
+ if(type==='correspondence')candidates.push([x+y,'add-instead'],[Math.abs(x-y),'subtract-instead']);
+ if(type==='commonDivisor'){const g=Number(gcd(BigInt(x),BigInt(y)));candidates.push([x*y/g,'lcm-instead'],[Math.min(x,y),'smaller-number']);}
+ if(type==='commonMultiple'){const g=Number(gcd(BigInt(x),BigInt(y)));candidates.push([g,'gcd-instead'],[x+y,'add-instead'],[x*y,'product-instead']);}
+ if(type==='probability')candidates.push(['0','impossible'],['1/4','quarter-confusion'],['1/2','half-confusion'],['3/4','three-quarter-confusion'],['1','certain']);
  for(const [v,id]of candidates)add(String(v),id);let k=1;
  while(opts.length<4){
   let value;

@@ -1,3 +1,4 @@
+import {createMastery} from './mastery.js';
 export const KEY='math-survival-2.learning.v2',LEGACY='math-survival-2.records.v1',MAX_BACKUP_BYTES=10*1024*1024;
 const empty=()=>({schemaVersion:2,records:[],mastery:{},checkpoint:null,quarantine:[]});
 const plain=x=>x&&typeof x==='object'&&!Array.isArray(x);
@@ -65,6 +66,6 @@ export function createStore(storage){
    }data.quarantine=[...new Map([...data.quarantine,...preview.incoming.quarantine].map(x=>[JSON.stringify(x),x])).values()];return persist();
   },
   discardCheckpoint(){data.checkpoint=null;return persist();},
-  remove(ids,allRequested=false){const all=allRequested||ids.length>0&&data.records.every(x=>ids.includes(x.sessionId));data.records=all?[]:data.records.filter(x=>!ids.includes(x.sessionId));data.mastery={};if(all){data.quarantine=[];data.checkpoint=null;storedRaw=null;try{for(const key of [LEGACY,LEGACY+'.backup',KEY+'.damaged-backup'])storage?.removeItem?.(key);}catch(e){error='이관 백업 삭제 실패: '+e.message;return false;}}return persist();},backup(){return JSON.stringify(data,null,2);}
+  remove(ids,allRequested=false){const all=allRequested||ids.length>0&&data.records.every(x=>ids.includes(x.sessionId));const deletedUnits=new Set();if(!all)for(const r of data.records)if(ids.includes(r.sessionId))for(const a of r.answers)deletedUnits.add(a.unit);data.records=all?[]:data.records.filter(x=>!ids.includes(x.sessionId));if(all){data.mastery={};data.quarantine=[];data.checkpoint=null;storedRaw=null;try{for(const key of [LEGACY,LEGACY+'.backup',KEY+'.damaged-backup'])storage?.removeItem?.(key);}catch(e){error='이관 백업 삭제 실패: '+e.message;return false;}}else if(deletedUnits.size){const rebuilt=createMastery();for(const r of data.records)for(const a of r.answers)if(deletedUnits.has(a.unit))rebuilt.record({...a,operands:Array.isArray(a.operands)&&a.operands.every(Number.isFinite)?a.operands:[]},!!r.config?.auto);const next={};for(const [unit,state]of Object.entries(data.mastery))if(!deletedUnits.has(unit))next[unit]=state;for(const [unit,state]of Object.entries(rebuilt.units))next[unit]=state;data.mastery=next;}return persist();},backup(){return JSON.stringify(data,null,2);}
  };
 }

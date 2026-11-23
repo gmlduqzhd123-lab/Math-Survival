@@ -80,7 +80,7 @@ const gameNow = (...args) => systems.gameNow(...args);
     const keys = {};
     let muted = false;
     let audioReady = false;
-    let audioCtx, masterGain, musicGain, sfxGain, musicTimer;
+    let audioCtx, masterGain, musicGain, sfxGain, musicTimer, worldSynth, mp3Gain, bgmStyle = "mp3";
 
 
 
@@ -113,6 +113,8 @@ const gameNow = (...args) => systems.gameNow(...args);
     const playTone = (...args) => systems.playTone(...args);
 
     const startPersistentMusic = (...args) => systems.startPersistentMusic(...args);
+
+    const setBGMStyle = (...args) => systems.setBGMStyle(...args);
 
     const sfx = (...args) => systems.sfx(...args);
 
@@ -270,6 +272,9 @@ get masterGain(){return masterGain;}, set masterGain(value){masterGain=value;},
 get musicGain(){return musicGain;}, set musicGain(value){musicGain=value;},
 get sfxGain(){return sfxGain;}, set sfxGain(value){sfxGain=value;},
 get musicTimer(){return musicTimer;}, set musicTimer(value){musicTimer=value;},
+get worldSynth(){return worldSynth;}, set worldSynth(value){worldSynth=value;},
+get mp3Gain(){return mp3Gain;}, set mp3Gain(value){mp3Gain=value;},
+get bgmStyle(){return bgmStyle;}, set bgmStyle(value){bgmStyle=value;},
 get MAPS(){return MAPS;},
 get state(){return state;},
 get player(){return player;},
@@ -341,6 +346,7 @@ get initAudio(){return initAudio;},
 get setMuted(){return setMuted;},
 get playTone(){return playTone;},
 get startPersistentMusic(){return startPersistentMusic;},
+get setBGMStyle(){return setBGMStyle;},
 get sfx(){return sfx;},
 get showToast(){return showToast;},
 get scorePlus(){return scorePlus;},
@@ -425,6 +431,6 @@ v2.setInput(input);
     makeDecorations();
     updateCamera();
     requestAnimationFrame(loop);
-    new ResizeObserver(()=>{if(syncCanvasViewport()){updateCamera();v2.reposition();input.clear();}}).observe(surface.parentElement);
+    let resizeRaf=0;new ResizeObserver(()=>{if(resizeRaf)return;resizeRaf=requestAnimationFrame(()=>{resizeRaf=0;if(syncCanvasViewport()){updateCamera();v2.reposition();input.clear();}});}).observe(surface.parentElement);
     return runtime;
 }

@@ -13,15 +13,17 @@ export function validateProgress(d){if(!plain(d)||d.schemaVersion!==1||!Number.i
  if(d.audio!=null&&(!plain(d.audio)||Object.values(d.audio).some(v=>!Number.isFinite(v)||v<0||v>1)))throw Error('음량 형식 오류');
  const next=structuredClone(d);next.audio={...empty().audio,...next.audio};return next;
 }
-export function createProgress(storage){let data=empty(),error='',blocked=false;try{storage??=globalThis.localStorage;const raw=storage.getItem(PROGRESS_KEY);if(raw)data=validateProgress(JSON.parse(raw));}catch(e){error='게임 성장 기록을 읽지 못했습니다. 기존 원문을 보존합니다. '+e.message;blocked=true;}
+export function createProgress(storage){let data=empty(),error='',blocked=false,lastSettlement=null;try{storage??=globalThis.localStorage;const raw=storage.getItem(PROGRESS_KEY);if(raw)data=validateProgress(JSON.parse(raw));}catch(e){error='게임 성장 기록을 읽지 못했습니다. 기존 원문을 보존합니다. '+e.message;blocked=true;}
  function save(){if(blocked)return false;try{storage.setItem(PROGRESS_KEY,JSON.stringify(data));error='';return true;}catch(e){error='게임 성장 저장 실패. 현재 판은 플레이할 수 있습니다. '+e.message;return false;}}
  function settle(run){if(data.settled.includes(run.id))return false;data.settled.push(run.id);data.stats.runs++;for(const key of ['kills','correct','bosses','evolutions'])data.stats[key]=(data.stats[key]||0)+(run[key]||0);data.stats.longest=Math.max(data.stats.longest,run.seconds||0);const gold=Math.max(0,Math.floor(run.gold||0));data.coins+=gold;data.totalGold+=gold;
  for(const [key,ids]of Object.entries(run.seen||{}))if(data.seen[key])data.seen[key]=[...new Set([...data.seen[key],...ids])];data.stats.worldCount=data.seen.worlds.length;
- for(const a of ACHIEVEMENTS)if(!data.achievements.includes(a.id)&&data.stats[a.stat]>=a.target){data.achievements.push(a.id);data.coins+=a.reward;data.totalGold+=a.reward;}
+ const newlyUnlocked=[];let achGold=0;
+ for(const a of ACHIEVEMENTS)if(!data.achievements.includes(a.id)&&data.stats[a.stat]>=a.target){data.achievements.push(a.id);data.coins+=a.reward;data.totalGold+=a.reward;newlyUnlocked.push({id:a.id,name:a.name,reward:a.reward});achGold+=a.reward;}
+ lastSettlement={runId:run.id,runGold:gold,achievementGold:achGold,totalGold:gold+achGold,newlyUnlocked};
  data.history.push({...run,date:run.date||new Date().toISOString()});save();return true;}
  function upgrade(id){const spec=PERMANENT[id],level=data.upgrades[id]||0;if(!spec||level>=spec.max||data.coins<spec.cost*(level+1)||blocked)return false;data.coins-=spec.cost*(level+1);data.upgrades[id]=level+1;save();return true;}
  function unlock(kind,id,cost,condition=true){if(!['characters','pets'].includes(kind)||data[kind].includes(id)||!condition||data.coins<cost||blocked)return false;data.coins-=cost;data[kind].push(id);save();return true;}
  function restore(raw){if(typeof raw!=='string'||raw.length>5*1024*1024)throw Error('백업은 5 MiB 이하입니다.');const next=validateProgress(JSON.parse(raw)),previous=data,wasBlocked=blocked;data=next;blocked=false;if(save())return true;data=previous;blocked=wasBlocked;return false;}
- return {get data(){return data;},get error(){return error;},get blocked(){return blocked;},save,settle,upgrade,unlock,restore};
+ return {get data(){return data;},get error(){return error;},get blocked(){return blocked;},get lastSettlement(){return lastSettlement;},save,settle,upgrade,unlock,restore};
 }
 export function dailySeed(date=new Date()){const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);let seed=2166136261;for(const c of day)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;return {day,seed};}

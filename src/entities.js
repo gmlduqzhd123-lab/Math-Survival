@@ -917,6 +917,79 @@ function draw() {
           const rem = Math.max(0, Math.ceil((gameRuntime.v2.quizInterval - (now - s.lastQuiz)) / 1000));
           if (rem > 0 && rem <= 30) drawTopPill("📝 다음 문제 " + rem + "초", "rgba(15, 23, 42, .72)", "#fffdf7", "#93c5fd");
         }
+        const v3Modes = gameRuntime.v3?.modes, v3Dungeon = gameRuntime.v3?.dungeon;
+        const fmtSec = sec => { const t = Math.max(0, Math.ceil(sec)); return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); };
+        let modeLabel = "", modeBorder = "#93c5fd", modeBg = "rgba(15, 30, 39, .86)";
+        if (v3Modes?.variant === "defense") {
+          modeLabel = `🏰 성문 ${v3Modes.defenseHealth}% · 웨이브 ${v3Modes.wave}/20`;
+          if (v3Modes.defenseHealth <= 35) { modeBorder = "#fb7185"; modeBg = "rgba(127, 29, 29, .86)"; }
+        } else if (v3Dungeon?.active) {
+          const left = 3 - (gameRuntime.v2.answers.length % 3);
+          modeLabel = `🚪 ${v3Dungeon.room}번 방 · 다음 방 ${left}문항`;
+          modeBorder = "#fde047";
+        } else if (s.mode === "explore") {
+          const timePart = Number.isFinite(s.winTime) ? ` · ⏱️ ${fmtSec(s.winTime - s.time)}` : "";
+          modeLabel = `🧭 탐험 ${gameRuntime.v2.answers.length}/${gameRuntime.v2.config.target}문항${timePart}`;
+        } else if (Number.isFinite(s.winTime)) {
+          const remSec = s.winTime - s.time;
+          modeLabel = `⏱️ 남은 ${fmtSec(remSec)}`;
+          if (remSec <= 60) { modeBorder = "#fbbf24"; modeBg = "rgba(120, 53, 15, .86)"; }
+        } else if (gameRuntime.v2.config.mode === "boss") {
+          modeLabel = `👑 보스 ${s.bossKills || 0}/3 처치`;
+          modeBorder = "#fca5a5";
+        }
+        if (modeLabel) {
+          const modeY = (gameRuntime.v3?.world.active && gameRuntime.areaLabelBox) ? gameRuntime.areaLabelBox.y + 40 : (gameRuntime.viewport.top || 0) + 12;
+          ctx.save();
+          ctx.font = "700 13px Pretendard Variable, Malgun Gothic, sans-serif";
+          const tw = ctx.measureText(modeLabel).width, pw = Math.min(gameRuntime.canvas.width - 24, tw + 20);
+          ctx.fillStyle = modeBg;
+          pillPath(12, modeY, pw, 26, 999);
+          ctx.fill();
+          ctx.strokeStyle = modeBorder;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = "#fffdf7";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(modeLabel, 22, modeY + 13);
+          ctx.restore();
+        }
+        const activeBuffs = [
+          ["🔥 피버", (s.feverUntil || 0) - now, "#e2533c"],
+          ["⚡ 속도", (s.speedUntil || 0) - now, "#84cc16"],
+          ["❄️ 정지", (s.freezeUntil || 0) - now, "#38bdf8"],
+          ["🧲 자석", (s.magnetUntil || 0) - now, "#f97316"],
+          ["⭐ 2배", (s.doubleScoreUntil || 0) - now, "#facc15"],
+          ["🌈 강화", (s.rainbowUntil || 0) - now, "#c084fc"],
+          ["🍀 행운", (s.luckyUntil || 0) - now, "#4ade80"],
+          ["🧊 느림", (s.slowUntil || 0) - now, "#93c5fd"]
+        ].filter(([, ms]) => ms > 0).slice(0, 4);
+        if (activeBuffs.length) {
+          const mobile = document.body.classList.contains("mobile-play");
+          let bx = 12;
+          const by = gameRuntime.canvas.height - (mobile ? 104 : 34);
+          const maxRight = gameRuntime.canvas.width - (mobile ? 90 : 210);
+          ctx.save();
+          ctx.font = "700 12px Pretendard Variable, Malgun Gothic, sans-serif";
+          for (const [name, ms, color] of activeBuffs) {
+            const label = `${name} ${Math.ceil(ms / 1000)}s`;
+            const pw = ctx.measureText(label).width + 14;
+            if (bx + pw > maxRight) break;
+            ctx.fillStyle = "rgba(15, 23, 42, .82)";
+            pillPath(bx, by, pw, 22, 999);
+            ctx.fill();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.fillStyle = "#fffdf7";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            ctx.fillText(label, bx + 7, by + 11);
+            bx += pw + 6;
+          }
+          ctx.restore();
+        }
         if (now < (s.hitFlashUntil || 0) && !still) {
           ctx.save();
           ctx.strokeStyle = `rgba(220, 38, 38, ${Math.min(0.45, ((s.hitFlashUntil - now) / 260) * 0.45)})`;

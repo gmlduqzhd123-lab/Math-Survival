@@ -5,6 +5,10 @@ import { qrMatrix, qrSVG } from '../src/v3/qr-gen.js';
 import { strategyHint } from '../src/v3/math-combat.js';
 import { renderQuestionVisual } from '../src/question-visual.js';
 import { generateProblem } from '../src/math-engine.js';
+import { createStore } from '../src/storage.js';
+import { studentCSV } from '../src/v3/teacher.js';
+import { TRACKS, createWorldSynth } from '../src/v3/music.js';
+import { createProgress } from '../src/v3/progress.js';
 
 const curriculum = JSON.parse(fs.readFileSync(new URL('../data/curriculum.json', import.meta.url), 'utf8'));
 
@@ -63,4 +67,163 @@ test('CSS 괄호 균형 및 서비스 워커 앱 셸 필수 자산 등록 확인
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert(sw.includes("'./src/tokens.css'"));
   assert(sw.includes("'./src/v3/qr-gen.js'"));
+  const shellMatch = sw.match(/APP_SHELL\s*=\s*\[([\s\S]*?)\]/);
+  assert(shellMatch, 'APP_SHELL array missing in sw.js');
+  const shellEntries = [...shellMatch[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  assert(shellEntries.length > 10);
+  assert.equal(new Set(shellEntries).size, shellEntries.length, 'sw.js APP_SHELL contains duplicate entries');
+
+  const manifest = JSON.parse(fs.readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(manifest.background_color, '#fff3d6');
+});
+
+function parseRational(text) {
+  const s = String(text).trim();
+  if (s.includes('/')) {
+    const [n, d] = s.split('/').map(Number);
+    return d ? n / d : NaN;
+  }
+  return Number(s);
+}
+
+test('가능성(probability) 문항 선택지는 항상 [0, 1] 구간이고 신규 유형 힌트 및 오개념 오답지가 완비된다', () => {
+  const probUnits = curriculum.grades.flatMap(g => g.units.map(u => ({ grade: g.grade, ...u }))).filter(u => u.type === 'probability');
+  assert(probUnits.length >= 1, 'probability unit should exist');
+  for (const u of probUnits) {
+    for (const level of u.supportedLevels) {
+      for (let seed = 1; seed <= 200; seed++) {
+        const p = generateProblem({ grade: u.grade, domain: u.domain, unit: u.id, level, seed }, curriculum);
+        assert.equal(p.options.length, 4);
+        assert.equal(new Set(p.options).size, 4);
+        assert(p.options.includes(p.answer));
+        for (const opt of p.options) {
+          const v = parseRational(opt);
+          assert(Number.isFinite(v) && v >= 0 && v <= 1, `probability option out of [0,1]: ${opt} (seed=${seed}, level=${level})`);
+        }
+      }
+    }
+  }
+
+  const fallback = strategyHint({ type: '__unknown__' });
+  for (const type of ['commonDivisor', 'commonMultiple', 'probability']) {
+    const hint = strategyHint({ type });
+    assert.notEqual(hint, fallback, `${type} fell back to generic hint`);
+  }
+  assert.notEqual(strategyHint({ type: 'commonDivisor' }), strategyHint({ type: 'commonMultiple' }));
+
+  const targetTypes = new Set([
+    'fractionSubtract', 'commonDivisor', 'commonMultiple', 'percentGraph',
+    'lineGraph', 'correspondence', 'decimalSubtract', 'decimalPlace',
+    'unlikeSubtract', 'tableCount', 'pictureGraph', 'barGraph'
+  ]);
+  const unitsByType = curriculum.grades.flatMap(g => g.units.map(u => ({ grade: g.grade, ...u }))).filter(u => targetTypes.has(u.type));
+  assert(unitsByType.length >= 10);
+  for (const u of unitsByType) {
+    for (let seed = 1; seed <= 20; seed++) {
+      const p = generateProblem({ grade: u.grade, domain: u.domain, unit: u.id, level: u.supportedLevels[0], seed }, curriculum);
+      assert.equal(p.options.length, 4, `${u.type} options count`);
+      assert.equal(new Set(p.options).size, 4, `${u.type} duplicate options at seed ${seed}`);
+      assert(p.options.includes(p.answer), `${u.type} answer missing from options`);
+      assert(Array.isArray(p.optionMisconceptions) && p.optionMisconceptions.length === 4, `${u.type} optionMisconceptions missing`);
+    }
+  }
+});
+
+test('부분 삭제는 남은 단원 숙련도를 보존하고 전체 삭제만 숙련도를 비운다', () => {
+  const map = new Map();
+  const mem = {
+    getItem(k) { return map.has(k) ? map.get(k) : null; },
+    setItem(k, v) { map.set(k, String(v)); },
+    removeItem(k) { map.delete(k); }
+  };
+  const store = createStore(mem);
+  const makeRec = (sessionId, unit, correct) => ({
+    schemaVersion: 2,
+    sessionId,
+    date: '2026-11-24T00:00:00.000Z',
+    config: { grade: 3, domain: 'number', unit, level: 2, mode: 'survival' },
+    outcome: 'complete',
+    score: 100,
+    survivalSeconds: 30,
+    level: 2,
+    kills: 5,
+    correct: correct ? 1 : 0,
+    wrong: correct ? 0 : 1,
+    accuracy: correct ? 100 : 0,
+    hintCount: 0,
+    answers: [{
+      instanceId: sessionId + '-q1',
+      unit,
+      type: unit === 'g3-div' ? 'divide' : 'add',
+      level: 2,
+      text: '6 ÷ 2 = ?',
+      selected: correct ? '3' : '2',
+      answer: '3',
+      correct,
+      hintUsed: false,
+      review: false,
+      elapsed: 5,
+      responseMs: 1200,
+      date: '2026-11-24T00:00:00.000Z'
+    }]
+  });
+
+  assert.equal(store.save(makeRec('rec-1', 'g3-div', true), { 'g3-div': { level: 3, streak: 2, due: [] } }), true);
+  assert.equal(store.save(makeRec('rec-2', 'g4-add', false), { 'g3-div': { level: 3, streak: 2, due: [] }, 'g4-add': { level: 2, streak: 0, due: ['q'] } }), true);
+
+  assert.equal(store.remove(['rec-1'], false), true);
+  assert.equal(store.data.records.length, 1);
+  assert.equal(store.data.records[0].sessionId, 'rec-2');
+  assert.equal(store.data.mastery['g3-div'], undefined);
+  assert(store.data.mastery['g4-add'], 'remaining unit mastery should stay intact after partial delete');
+
+  assert.equal(store.remove([], true), true);
+  assert.equal(store.data.records.length, 0);
+  assert.deepEqual(store.data.mastery, {});
+});
+
+test('도형·각도·넓이·부피·분수 문제에 컴팩트 qvCompact SVG를 생성한다', () => {
+  const host = { innerHTML: '', hidden: true };
+  for (const problem of [
+    { type: 'shapes', operands: [4, 1], grade: 2 },
+    { type: 'angle', operands: [50, 60], grade: 4 },
+    { type: 'area', operands: [6, 4], grade: 5 },
+    { type: 'volume', operands: [3, 4, 5], grade: 6 },
+    { type: 'fraction', operands: [2, 3, 7], grade: 3 }
+  ]) {
+    renderQuestionVisual(problem, host);
+    assert.equal(host.hidden, false, `${problem.type} visual hidden`);
+    assert(host.innerHTML.includes('class="qvCompact"'), `${problem.type} missing qvCompact`);
+    assert(host.innerHTML.includes('viewBox="0 0 360 64"'), `${problem.type} missing compact viewBox`);
+  }
+});
+
+test('studentCSV는 UTF-8 BOM, 헤더, 정답률, 수식 인젝션 방지를 적용한다', () => {
+  const csv = studentCSV({
+    students: {
+      '3번': { games: 1, total: 2, correct: 1 },
+      '=bad': { games: 1, total: 1, correct: 0 }
+    }
+  });
+  assert(csv.startsWith('\uFEFF'));
+  const lines = csv.slice(1).split('\r\n');
+  assert.equal(lines[0], '"번호","게임 수","응답 수","정답 수","오답 수","정답률(%)"');
+  assert.equal(lines[1], '"3번","1","2","1","1","50"');
+  assert.equal(lines[2], '"\'=bad","1","1","0","1","0"');
+});
+
+test('월드별 6곡 BGM 트랙과 모험 정산 내역 lastSettlement를 제공한다', () => {
+  assert.deepEqual(Object.keys(TRACKS), ['forest', 'desert', 'library', 'ocean', 'clockwork', 'sky']);
+  assert.equal(typeof createWorldSynth, 'function');
+
+  const store = new Map();
+  const progress = createProgress({
+    getItem(k) { return store.has(k) ? store.get(k) : null; },
+    setItem(k, v) { store.set(k, String(v)); },
+    removeItem(k) { store.delete(k); }
+  });
+  progress.settle({ id: 'r1', mode: 'survival', outcome: 'complete', seconds: 45, kills: 10, gold: 25, correct: 3, weapons: ['storm'], character: 'explorer', pet: 'fairy', seen: {} });
+  assert.equal(progress.lastSettlement.runId, 'r1');
+  assert.equal(progress.lastSettlement.runGold, 25);
+  assert(progress.lastSettlement.totalGold >= 25);
 });

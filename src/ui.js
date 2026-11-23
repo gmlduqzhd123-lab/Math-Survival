@@ -1,4 +1,5 @@
 import {createBGM} from './bgm.js';
+import {createWorldSynth} from './v3/music.js';
 // Extracted from upstream. Cross-system state is supplied by the shared runtime.
 import {spriteMarkup} from './sprites.js';
 export function createSystem(gameRuntime) {
@@ -26,7 +27,7 @@ function stopDash(e) {
 
 function initAudio() {
       if(gameRuntime.audioReady&&gameRuntime.audioCtx.state==="closed"){
-        gameRuntime.audioReady=false;gameRuntime.musicTimer=null;
+        gameRuntime.audioReady=false;gameRuntime.musicTimer=null;gameRuntime.worldSynth?.stop?.();gameRuntime.worldSynth=null;gameRuntime.mp3Gain=null;
       }
       if (gameRuntime.audioReady) {
         if (gameRuntime.audioCtx.state !== "running") gameRuntime.audioCtx.resume().catch(() => {});
@@ -76,8 +77,27 @@ function playTone(freq, duration = 0.08, type = "sine", volume = 0.25, target = 
 
 function startPersistentMusic() {
       if(!gameRuntime.audioReady)return;
-      gameRuntime.musicTimer??=createBGM(gameRuntime.audioCtx,gameRuntime.musicGain,new URL('./assets/music/math-survival-bgm.mp3',import.meta.url));
+      if(gameRuntime.bgmStyle==='world'){
+        if(gameRuntime.mp3Gain)gameRuntime.mp3Gain.gain.value=0;
+        gameRuntime.worldSynth??=createWorldSynth(gameRuntime.audioCtx,gameRuntime.musicGain,()=>gameRuntime.state?.currentMapKey||'forest');
+        gameRuntime.worldSynth.start();
+        return;
+      }
+      gameRuntime.worldSynth?.stop?.();
+      if(!gameRuntime.mp3Gain&&gameRuntime.audioCtx.createGain){
+        gameRuntime.mp3Gain=gameRuntime.audioCtx.createGain();
+        gameRuntime.mp3Gain.gain.value=1;
+        gameRuntime.mp3Gain.connect(gameRuntime.musicGain);
+      }else if(gameRuntime.mp3Gain){
+        gameRuntime.mp3Gain.gain.value=1;
+      }
+      gameRuntime.musicTimer??=createBGM(gameRuntime.audioCtx,gameRuntime.mp3Gain||gameRuntime.musicGain,new URL('./assets/music/math-survival-bgm.mp3',import.meta.url));
       gameRuntime.musicTimer.start();
+    }
+
+function setBGMStyle(style) {
+      gameRuntime.bgmStyle = style === 'world' ? 'world' : 'mp3';
+      if (gameRuntime.audioReady) gameRuntime.startPersistentMusic?.();
     }
 
 function sfx(type) {
@@ -267,5 +287,5 @@ function updateBuffUI(now) {
       const html=buffs.map(b => `<div class="buff">${b}</div>`).join("");if(html!==lastBuff){gameRuntime.activeItems.innerHTML=html;lastBuff=html;}
       gameRuntime.updateMissionUI();
     }
-return { stopJoystick, updateJoystick, stopDash, initAudio, setMuted, playTone, startPersistentMusic, sfx, showToast, scorePlus, unlockAchievement, createMission, updateMission, completeMission, updateMissionUI, openLevelUpPanel, updateWeaponInfo, endGame, updateBuffUI };
+return { stopJoystick, updateJoystick, stopDash, initAudio, setMuted, playTone, startPersistentMusic, setBGMStyle, sfx, showToast, scorePlus, unlockAchievement, createMission, updateMission, completeMission, updateMissionUI, openLevelUpPanel, updateWeaponInfo, endGame, updateBuffUI };
 }

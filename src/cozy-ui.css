@@ -141,3 +141,12 @@ body.reduce-motion #questionBox.newQuestion{animation:none}
 .classTable{width:100%;border-collapse:collapse;margin:6px 0;font-size:13px;background:#fffdf7}
 .classTable th,.classTable td{border:1px solid #c4d6cd;padding:6px 8px;text-align:center}
 .classTable th{background:#e5f4d8;color:var(--ink-forest,#2f4a2e)}
+#questionVisual svg.qvCompact,#popupVisual svg.qvCompact{height:64px}
+.rewardBanner{margin:10px 0;padding:10px 12px;border-radius:14px;background:#fff6d8;border:2px solid #d9ab43;color:#5b420a;font-weight:750}
+.rewardBadges{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.achBadge{display:inline-block;padding:3px 10px;border-radius:999px;background:#e5f4d8;border:1px solid #8bbd95;color:#1f5a35;font-size:13px;font-weight:800}
+.catalogEntry.is-seen{border:2px solid #8bbd95;background:#eef7ea}
+.catalogThumb{display:block;width:44px;height:44px;object-fit:contain;margin:0 auto 4px}
+.catalogEmoji{display:block;font-size:28px;line-height:44px;text-align:center;margin-bottom:4px}
+.catalogEntry strong{display:block;font-size:14px;color:var(--ink-forest,#2f4a2e)}
+.catalogEntry .catalogDesc{display:block;margin-top:2px;font-size:12px;color:#425d53}

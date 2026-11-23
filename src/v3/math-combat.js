@@ -38,7 +38,10 @@ const STRATEGY_HINTS={
  barGraph:'막대 끝에 적힌 값이나 눈금을 먼저 읽고 묻는 값을 계산해 보세요.',
  lineGraph:'꺾은선그래프에서 묻는 시각의 점 위치를 따라가 값을 읽어 보세요.',
  percentGraph:'전체 비율은 항상 100%입니다. 주어진 항목을 빼면 빈칸 비율이 나와요.',
- correspondence:'대응 관계 식의 빈칸 자리에 주어진 수를 넣어 계산해 보세요.'
+ correspondence:'대응 관계 식의 빈칸 자리에 주어진 수를 넣어 계산해 보세요.',
+ commonDivisor:'두 수의 약수를 각각 구한 뒤 공통된 약수 가운데 가장 큰 수를 찾아보세요.',
+ commonMultiple:'두 수의 배수를 차례로 나열하거나 곱을 최대공약수로 나누어 가장 작은 공통 배수를 찾아보세요.',
+ probability:'전체 경우의 수 분의 원하는 사건이 일어나는 경우의 수로 나타내 보세요. 가능성은 0부터 1 사이입니다.'
 };
 export function strategyHint(problem){
  return STRATEGY_HINTS[problem?.type]||'문제에서 구하려는 값과 주어진 수의 관계를 차례대로 정리해 보세요.';
@@ -48,7 +51,7 @@ export function createMathCombat(r){const ledger=new RewardLedger();let popup=fa
  function hide(){const panel=document.getElementById('mathPopup');if(panel)panel.hidden=true;r.state.mathPopup=false;}
  function damage(e,amount){e.hp=bossDamage(e.hp,amount,e.mathShield||0);}
  function attachBoss(e){if(e.mathShield==null){e.mathShield=2+(e.midBoss?0:1);e.maxMathShield=e.mathShield;}}
- function award(problem,correct){if(!ledger.claim(problem.instanceId))return false;if(correct){const energy=energyReward(true,r.v3.weapons.passives.energy);r.state.mathEnergy=Math.min(100,r.state.mathEnergy+energy);r.state.mathRewards++;for(const boss of r.enemies)if(boss.boss&&boss.mathShield>0){boss.mathShield--;if(!boss.mathShield)r.showToast('수학 보호막 해제!');}}return true;}
+ function award(problem,correct){if(!ledger.claim(problem.instanceId))return false;if(correct){const energy=energyReward(true,r.v3.weapons.passives.energy);r.state.mathEnergy=Math.min(100,r.state.mathEnergy+energy);r.state.mathRewards++;r.v3?.content?.addGold?.((r.state.combo||0)>=3?5:3);for(const boss of r.enemies)if(boss.boss&&boss.mathShield>0){boss.mathShield--;if(!boss.mathShield)r.showToast('수학 보호막 해제!');}}return true;}
  function present(problem){if(!popup||r.state.mode==='explore')return;const panel=document.getElementById('mathPopup');returnPaused=r.state.paused;r.state.mathPopup=true;r.state.paused=true;r.v2.clearInput();panel.hidden=false;document.getElementById('popupQuestion').textContent=problem.text;renderQuestionVisual(problem,document.getElementById('popupVisual'));const explainEl=document.getElementById('popupExplain');explainEl.textContent='문제를 푸는 동안 전투 시간이 멈춥니다.';delete explainEl.dataset.result;const hintBtn=document.getElementById('popupHint');if(hintBtn)hintBtn.textContent='💡 힌트 보기';document.getElementById('popupOptions').replaceChildren();for(const value of problem.options){const button=document.createElement('button');button.textContent=value;button.addEventListener('click',()=>{if(!r.state.mathPopup||!r.state.quizActive)return;button.dataset.chosen='1';lastPopupCorrect=r.v2.isCorrect(value,problem.answer);r.state.paused=false;r.resolveAnswer({value,correct:lastPopupCorrect,explain:problem.explain});explainEl.textContent=(lastPopupCorrect?'✅ 정답! ':'💡 오답 · ')+problem.explain;explainEl.dataset.result=lastPopupCorrect?'correct':'wrong';});document.getElementById('popupOptions').append(button);}document.querySelector('#popupOptions button')?.focus();}
  function afterAnswer(){if(!r.state.mathPopup)return false;for(const button of document.querySelectorAll('#popupOptions button')){button.disabled=true;if(r.state.problem&&r.v2.isCorrect(button.textContent,r.state.problem.answer))button.dataset.state='correct';else if(button.dataset.chosen==='1')button.dataset.state='wrong';}r.state.explanationPending=true;r.state.paused=true;document.getElementById('popupContinue').hidden=false;document.getElementById('popupContinue').focus();return true;}
  function hint(){if(!r.state.running||!r.state.quizActive||!r.state.problem)return;const p=r.state.problem,target=document.getElementById(r.state.mathPopup?'popupExplain':'explanation');if((p.hintStep||0)<1){p.hintStep=1;p.hintUsed=true;target.textContent='💡 힌트: '+strategyHint(p);const hintBtn=document.getElementById('popupHint');if(r.state.mathPopup&&hintBtn)hintBtn.textContent='💡 풀이 보기';}else{p.hintStep=2;p.hintUsed=true;r.state.hintUntil=r.gameNow()+6000;target.textContent='💡 풀이: '+p.explain;}}
