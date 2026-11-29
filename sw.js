@@ -48,6 +48,7 @@ const APP_SHELL = [
     './src/input.js',
     './src/items.js',
     './src/learning.js',
+    './src/diagnostics.js',
     './src/main.js',
     './src/MAPS.js',
     './src/mastery.js',

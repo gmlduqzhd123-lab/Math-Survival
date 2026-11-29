@@ -202,7 +202,14 @@ body.app-booting #wrap{visibility:hidden}
   <script>
   // 📱 오프라인 열기 (서비스 워커) — 인터넷이 끊겨도 한 번 열어 본 게임은 다시 열림
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* 설치·오프라인 기능만 빠지고 게임은 그대로 동작 */ }); });
+    window.addEventListener('load', function () {
+      var hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (hadController) window.dispatchEvent(new Event('math-game-update-ready'));
+        hadController = true;
+      });
+      navigator.serviceWorker.register('sw.js').catch(function () { /* 설치·오프라인 기능만 빠지고 게임은 그대로 동작 */ });
+    });
   }
   </script>
 </body>

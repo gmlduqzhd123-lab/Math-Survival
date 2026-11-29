@@ -10,6 +10,7 @@ import { studentCSV, mergeResults } from '../src/v3/teacher.js';
 import { TRACKS, createWorldSynth } from '../src/v3/music.js';
 import { createProgress } from '../src/v3/progress.js';
 import { speakableMath } from '../src/speech.js';
+import { analyzeMisconceptions, extractMisconception, computeStreak, renderTrendSVG } from '../src/diagnostics.js';
 
 const curriculum = JSON.parse(fs.readFileSync(new URL('../data/curriculum.json', import.meta.url), 'utf8'));
 
@@ -255,7 +256,15 @@ test('sw.js APP_SHELL은 icon-maskable-512.png를 포함하며 중복이 없다'
   const shellMatch = sw.match(/APP_SHELL\s*=\s*\[([\s\S]*?)\]/);
   const shellEntries = [...shellMatch[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
   assert(shellEntries.includes('./icons/icon-maskable-512.png'));
+  assert(shellEntries.includes('./src/diagnostics.js'));
   assert.equal(new Set(shellEntries).size, shellEntries.length);
+
+  for (const cssName of ['tokens.css', 'play-ui.css', 'cozy-ui.css', 'home.css']) {
+    const cssText = fs.readFileSync(new URL('../src/' + cssName, import.meta.url), 'utf8');
+    const opens = (cssText.match(/\{/g) || []).length;
+    const closes = (cssText.match(/\}/g) || []).length;
+    assert.equal(opens, closes, `${cssName} unbalanced braces: {=${opens}, }=${closes}`);
+  }
 });
 
 test('mergeResults는 학생별 오답 상세 wrongByStudent를 집계하고 createWorldSynth는 음소거 시 오실레이터를 생성하지 않는다', () => {
@@ -288,4 +297,37 @@ test('mergeResults는 학생별 오답 상세 wrongByStudent를 집계하고 cre
   synth.start();
   assert.equal(oscCalls, 0);
   synth.stop();
+});
+
+test('오개념 진단·연속 학습 스트릭·추이 그래프가 정확히 계산된다', () => {
+  const wrongA = { correct: false, text: '6 + 7 = ?', selected: '3', misconception: 'miss-carry' };
+  const wrongB = {
+    correct: false,
+    text: '가로 4, 세로 3 직사각형 넓이는?',
+    selected: '14cm²',
+    problem: { options: ['12cm²', '14cm²', '7cm²', '10cm²'], optionMisconceptions: ['correct', 'perimeter-instead', 'add-instead', 'near-value'] }
+  };
+  assert.equal(extractMisconception(wrongA), 'miss-carry');
+  assert.equal(extractMisconception(wrongB), 'perimeter-instead');
+
+  const top = analyzeMisconceptions([wrongA, wrongA, wrongB], 3);
+  assert.equal(top[0].code, 'miss-carry');
+  assert.equal(top[0].count, 2);
+  assert.equal(top[1].code, 'perimeter-instead');
+
+  const now = new Date('2026-11-29T12:00:00+09:00');
+  const records = [
+    { date: '2026-11-26T10:00:00+09:00', accuracy: 60, answers: [{ responseMs: 3000 }] },
+    { date: '2026-11-27T10:00:00+09:00', accuracy: 70, answers: [{ responseMs: 2500 }] },
+    { date: '2026-11-28T10:00:00+09:00', accuracy: 80, answers: [{ responseMs: 2000 }] },
+    { date: '2026-11-29T10:00:00+09:00', accuracy: 90, answers: [{ responseMs: 1500 }] }
+  ];
+  const streak = computeStreak(records, now);
+  assert.equal(streak.currentStreak, 4);
+  assert.equal(streak.bestStreak, 4);
+  assert.equal(streak.last7.length, 7);
+  assert.equal(streak.last7[6].active, true);
+
+  const svg = renderTrendSVG(records);
+  assert(svg.includes('class="trendChart"') && svg.includes('최근 4회 정답률 (최근 90%'));
 });

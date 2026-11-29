@@ -15,18 +15,18 @@ export function speakableMath(text){
 }
 export function canSpeak(){return typeof window!=='undefined'&&'speechSynthesis' in window&&typeof SpeechSynthesisUtterance==='function';}
 export function cancelSpeech(){if(!canSpeak())return;try{speechSynthesis.cancel();}catch{}}
-export function speak(text){
+export function speak(text,rate=0.9){
  if(!canSpeak()||!text)return false;
  try{
   speechSynthesis.cancel();
-  const voice=new SpeechSynthesisUtterance(speakableMath(text));voice.lang='ko-KR';voice.rate=0.9;
+  const voice=new SpeechSynthesisUtterance(speakableMath(text));voice.lang='ko-KR';voice.rate=Math.max(0.6,Math.min(1.4,Number(rate)||0.9));
   const korean=speechSynthesis.getVoices().find(v=>v.lang?.toLowerCase().startsWith('ko'));if(korean)voice.voice=korean;
   speechSynthesis.speak(voice);return true;
  }catch{return false;}
 }
-export function readButton(id,getText){
+export function readButton(id,getText,getRate){
  const button=document.createElement('button');button.type='button';button.id=id;button.className='readAloud';button.innerHTML='<span class="readIcon" aria-hidden="true">🔈</span><span class="readLabel">읽어 주기</span>';button.title='문제 읽어 주기';button.setAttribute('aria-label','문제 소리 내어 읽어 주기');button.hidden=!canSpeak();
  button.addEventListener('pointerdown',e=>e.preventDefault());
- button.addEventListener('click',e=>{e.stopPropagation();speak(getText());button.blur();});
+ button.addEventListener('click',e=>{e.stopPropagation();speak(getText(),getRate?.());button.blur();});
  return button;
 }

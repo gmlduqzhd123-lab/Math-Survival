@@ -75,6 +75,11 @@
 #quickStart>#studentField{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 8px;font-size:17px;font-weight:800;color:#2f4a2e}
 #studentField input{width:110px;min-height:44px;padding:6px 10px;border:3px solid #2f4a2e;border-radius:12px;font:inherit;font-size:20px;text-align:center;background:#fffdf5;color:#2f4a2e}
 #studentField small{flex:1 1 180px;font-size:13px;font-weight:600;color:#5b6b52;line-height:1.35;word-break:keep-all}
+.recentStudents{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 8px}
+.recentStudents[hidden]{display:none}
+.recentStudentChip{min-height:34px;padding:4px 10px;border-radius:999px;border:2px solid #9fbcae;background:#fffdf6;color:#2f4a2e;font-size:13px;font-weight:750;cursor:pointer}
+.recentStudentChip.on{background:#e5f4d8;border-color:#2e7d3a;color:#1f5a35}
+.recentStudentChip.clear{background:#f5f0e4;border-color:#c6bfb0;color:#5c5442}
 /* Continue a saved run: sits above the start button only while a save exists for this number. */
 #continueBox{display:flex;flex-direction:column;gap:6px;margin:2px 0 6px;padding:10px;border:3px solid #2f4a2e;border-radius:18px;background:#fff6d8}
 #continueBox[hidden]{display:none}

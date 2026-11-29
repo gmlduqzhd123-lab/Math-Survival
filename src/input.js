@@ -21,7 +21,7 @@ export function installInput(r) {
     return null;
   };
   function visibleChoice(button,panel){
-    if(button.disabled||!button.getClientRects().length||getComputedStyle(button).visibility==='hidden')return false;
+    if(button.tabIndex<0||button.disabled||!button.getClientRects().length||getComputedStyle(button).visibility==='hidden')return false;
     // Closed disclosures may retain descendant layout rectangles in some browsers.
     for(let parent=button.parentElement;parent&&parent!==panel;parent=parent.parentElement)
       if(parent.matches('details')&&!parent.open&&!parent.querySelector(':scope>summary')?.contains(button))return false;

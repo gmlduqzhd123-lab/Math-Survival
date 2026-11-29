@@ -31,3 +31,20 @@
   --z-merchant: 160;
   --z-exit: 210;
 }
+
+body.high-contrast {
+  --bg-cream: #ffffff;
+  --bg-card: #ffffff;
+  --bg-paper: #ffffff;
+  --bg-tint-green: #e0f2fe;
+  --bg-tint-gold: #fef08a;
+  --bg-tint-blue: #dbeafe;
+  --ink: #000000;
+  --ink-forest: #000000;
+  --ink-muted: #1e293b;
+  --border-forest: #000000;
+  --border-soft: #000000;
+  --accent-green: #005a2b;
+  --accent-coral: #b91c1c;
+  --accent-blue: #1d4ed8;
+}

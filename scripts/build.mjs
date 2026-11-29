@@ -14,10 +14,15 @@ for(const dir of ['src','data','icons'])fs.cpSync(path.join(root,dir),path.join(
 for(const file of ['manifest.webmanifest','sw.js','ys-install.js','ys-qr.js','qr.svg','og-image.jpg'])fs.copyFileSync(path.join(root,file),path.join(dist,file));
 // Every module in one release has the same content-derived URL version.
 // This prevents older browser/SW cached imports from mixing with the new entry point.
-const files=fs.readdirSync(path.join(dist,'src'),{recursive:true}).map(f=>f.split(path.sep).join('/')).filter(f=>/\.(js|css)$/.test(f)).sort();
-for(const file of ['index.html','sw.js','ys-install.js','ys-qr.js',...files.map(f=>'src/'+f)]){
+const cssBundleOrder=['sprites.css','original.css','v2.css','layout.css','typography.css','tokens.css','play-ui.css','cozy-ui.css','home.css'];
+const rawFiles=fs.readdirSync(path.join(dist,'src'),{recursive:true}).map(f=>f.split(path.sep).join('/')).filter(f=>/\.(js|css)$/.test(f)).sort();
+for(const file of ['index.html','sw.js','ys-install.js','ys-qr.js',...rawFiles.map(f=>'src/'+f)]){
  const target=path.join(dist,file);fs.writeFileSync(target,fs.readFileSync(target,'utf8').replace(/\r\n/g,'\n'));
 }
+const bundleCSS=cssBundleOrder.map(name=>fs.readFileSync(path.join(dist,'src',name),'utf8')).join('\n');
+fs.writeFileSync(path.join(dist,'src','bundle.css'),bundleCSS);
+for(const name of cssBundleOrder)fs.rmSync(path.join(dist,'src',name),{force:true});
+const files=fs.readdirSync(path.join(dist,'src'),{recursive:true}).map(f=>f.split(path.sep).join('/')).filter(f=>/\.(js|css)$/.test(f)).sort();
 const hash=crypto.createHash('sha256');
 hash.update(fs.readFileSync(path.join(dist,'index.html')));
 for(const file of files)hash.update(file).update(fs.readFileSync(path.join(dist,'src',file)));
@@ -28,8 +33,16 @@ for(const file of files.filter(f=>f.endsWith('.js'))){
  fs.writeFileSync(target,source);
 }
 const html=path.join(dist,'index.html');
-fs.writeFileSync(html,fs.readFileSync(html,'utf8').replace(/((?:src|href)="\.\/[^"?]+\.(?:js|css))(?:\?[^" ]*)?"/g,`$1?v=${revision}"`));
+let bundledLink=false;
+const htmlSrc=fs.readFileSync(html,'utf8')
+ .replace(/<link\b[^>]*href="\.\/src\/[^"]+\.css(?:\?[^"]*)?"[^>]*>/g,()=>{if(bundledLink)return '';bundledLink=true;return `<link rel="stylesheet" href="./src/bundle.css?v=${revision}">`;})
+ .replace(/((?:src|href)="\.\/[^"?]+\.(?:js|css))(?:\?[^" ]*)?"/g,`$1?v=${revision}"`);
+fs.writeFileSync(html,htmlSrc);
 const worker=path.join(dist,'sw.js');
-fs.writeFileSync(worker,fs.readFileSync(worker,'utf8').replace(/(\.\/[^'"?]+\.(?:js|css))(['"])/g,`$1?v=${revision}$2`).replace("startup-2'",`startup-2-${revision}'`));
+let bundledSW=false;
+const swSrc=fs.readFileSync(worker,'utf8')
+ .replace(/([ \t]*)['"]\.\/src\/[^'"]+\.css['"],?\r?\n?/g,(_,indent)=>{if(bundledSW)return '';bundledSW=true;return `${indent}'./src/bundle.css',\n`;})
+ .replace(/(\.\/[^'"?]+\.(?:js|css))(['"])/g,`$1?v=${revision}$2`).replace("startup-2'",`startup-2-${revision}'`);
+fs.writeFileSync(worker,swSrc);
 console.log('Runtime revision: '+revision);
 console.log('Static GitHub Pages files: '+dist);

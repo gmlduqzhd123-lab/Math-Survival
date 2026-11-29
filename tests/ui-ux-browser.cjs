@@ -44,13 +44,43 @@ fs.mkdirSync(out, { recursive: true });
       // BGM style switch + reload persistence
       await p.selectOption('#bgmStyle', 'world');
       assert.equal(await p.evaluate(() => __game.bgmStyle), 'world');
+      await p.click('.preferences > summary');
+      await p.check('#highContrast');
+      await p.check('#autoReadQuestion');
+      await p.selectOption('#speechRate', '1.1');
+      assert.equal(await p.evaluate(() => document.body.classList.contains('high-contrast')), true);
       await p.reload();
       await p.waitForFunction(() => window.__game);
       assert.equal(await p.inputValue('#bgmStyle'), 'world');
       assert.equal(await p.evaluate(() => __game.bgmStyle), 'world');
+      assert.equal(await p.evaluate(() => document.body.classList.contains('high-contrast')), true);
+      assert.equal(await p.inputValue('#speechRate'), '1.1');
+      assert.equal(await p.isChecked('#autoReadQuestion'), true);
 
-      // Character quick chips + quickSummary
+      // Turn high-contrast back off for standard screenshot styling, verify quick student switcher
       await p.click('#homeSettings > summary');
+      await p.click('.preferences > summary');
+      await p.uncheck('#highContrast');
+      await p.fill('#studentNo', '7');
+      await p.dispatchEvent('#studentNo', 'change');
+      await p.fill('#studentNo', '12');
+      await p.dispatchEvent('#studentNo', 'change');
+      await p.click('#recentStudents [data-student-no="7"]');
+      assert.equal(await p.inputValue('#studentNo'), '7');
+
+      // Study presets & mixed units selector
+      await p.click('#studyPresets [data-preset="speed10"]');
+      assert.equal(await p.inputValue('#mode'), 'explore');
+      assert.equal(await p.inputValue('#target'), '10');
+      assert.equal(await p.inputValue('#limit'), '300');
+      await p.click('#mixedUnitsBox > summary');
+      const mixBoxes = p.locator('#mixedUnitList input[type="checkbox"]');
+      assert(await mixBoxes.count() >= 2);
+      await mixBoxes.nth(0).check();
+      await mixBoxes.nth(1).check();
+      assert((await p.textContent('#quickSummary')).includes('혼합 2개 단원'));
+      await mixBoxes.nth(0).uncheck();
+      await mixBoxes.nth(1).uncheck();
       const guardianChip = p.locator('#characterChips .charChip[data-char-chip="guardian"]:not(.locked)');
       assert.equal(await guardianChip.count(), 1, `${engine}: guardian chip available`);
       await guardianChip.click();
@@ -62,6 +92,7 @@ fs.mkdirSync(out, { recursive: true });
       // Encyclopedia thumbnails & descriptions inside #homeExtras > #homeCollection
       await p.click('#homeExtras > summary');
       await p.click('#homeCollection > summary');
+      assert.equal(await p.locator('#dailyCalendar .dailyStamp').count(), 7, `${engine}: 7-day daily calendar rendered`);
       assert(await p.locator('#encyclopedia .catalogEntry .catalogThumb').count() >= 4);
       assert(await p.locator('#encyclopedia .catalogEntry .catalogDesc').count() >= 4);
 
@@ -89,7 +120,7 @@ fs.mkdirSync(out, { recursive: true });
         studentNo: 7,
         config: { grade: 3, mode: 'explore' },
         outcome: 'complete',
-        answers: [{ unit: 'g3-add', type: 'add', level: 2, text: '12 + 23 = ?', selected: '12', answer: '35', correct: false }]
+        answers: [{ unit: 'g3-add', type: 'add', level: 2, text: '12 + 23 = ?', selected: '12', misconception: 'miss-carry', answer: '35', correct: false }]
       };
       await p.setInputFiles('#classFiles', [{
         name: 'student7.json',
@@ -97,6 +128,8 @@ fs.mkdirSync(out, { recursive: true });
         buffer: Buffer.from(JSON.stringify(sampleRec))
       }]);
       await p.waitForFunction(() => document.querySelector('#classReport .classTable'));
+      assert(await p.locator('#classGradeFilter').isVisible(), `${engine}: classGradeFilter visible`);
+      assert(await p.locator('#classReport .classMisconceptions').isVisible(), `${engine}: classMisconceptions visible`);
       assert(await p.locator('#classReport .classSummaryCard').isVisible());
       assert(await p.locator('#classReport .weakConceptRow').isVisible());
       assert((await p.textContent('#classReport .classTable')).includes('7번'));
@@ -124,6 +157,8 @@ fs.mkdirSync(out, { recursive: true });
 
       await p.locator('#bossHUD').waitFor({ state: 'visible' });
       assert.equal(await p.getAttribute('#bossHUD', 'data-shielded'), '1', `${engine}: boss mathShield active`);
+      assert.match(await p.textContent('#bossHUD'), /P1\/3/, `${engine}: bossHUD shows phase indicator`);
+      await p.waitForFunction(() => (document.getElementById('evolutionTracker')?.textContent || '').includes('진화:'));
       await p.waitForFunction(() => {
         const s = document.getElementById('compactShield');
         return s && !s.hidden && s.textContent.includes('2');
@@ -158,6 +193,9 @@ fs.mkdirSync(out, { recursive: true });
       assert.equal(await p.inputValue('#musicVolume'), '0.35');
       await p.selectOption('#menuBgmStyle', 'mp3');
       assert.equal(await p.inputValue('#bgmStyle'), 'mp3');
+      assert.equal(await p.isChecked('#menuAutoRead'), true, `${engine}: menuAutoRead synced with home`);
+      await p.uncheck('#menuAutoRead');
+      assert.equal(await p.isChecked('#autoReadQuestion'), false);
       await p.click('#resumePlay');
       await p.locator('#playMenu[open]').waitFor({ state: 'hidden' });
 
@@ -200,6 +238,7 @@ fs.mkdirSync(out, { recursive: true });
       await p.locator('#gameOverPanel:not(.hidden)').waitFor({ state: 'visible' });
       assert(await p.locator('#learningReport .rewardBanner').isVisible(), `${engine}: rewardBanner visible`);
       assert(await p.locator('#learningReport .domainResult progress').count() >= 1);
+      assert(await p.locator('#learningReport .misconceptionBox').isVisible(), `${engine}: misconceptionBox visible`);
       assert(await p.locator('#retryWrongBtn').isVisible(), `${engine}: retryWrongBtn visible`);
 
       await p.screenshot({ path: `${out}/${engine}-results.png` });
@@ -217,6 +256,7 @@ fs.mkdirSync(out, { recursive: true });
       await p.click('#mainMenuBtn');
       if (!await p.locator('#homeExtras').evaluate(e => e.open)) await p.click('#homeExtras > summary');
       if (!await p.locator('#recordManager').evaluate(e => e.open)) await p.click('#recordManager > summary');
+      assert(await p.locator('#learningTrend .streakStrip').isVisible(), `${engine}: streakStrip visible`);
       assert(await p.locator('#masteryDashboard .masteryCard').count() >= 1, `${engine}: masteryDashboard populated`);
       await p.click('#masteryDashboard .practiceUnitBtn');
       await p.waitForFunction(() => __game.state.running && __game.v2.config.mode === 'explore');
@@ -245,10 +285,13 @@ fs.mkdirSync(out, { recursive: true });
       await p.click('#popupContinue');
       assert.equal(await p.locator('#mathPopup').isVisible(), false);
 
-      // Verify shared ?task= URL banner shows concrete assignment details
+      // Verify shared ?task= URL banner shows concrete assignment details + update status banner
       await p.goto(taskUrl + '&qa=1');
       await p.waitForFunction(() => window.__game);
       assert.match(await p.textContent('#taskStatus'), /📌 선생님 과제 · \d+학년/);
+      await p.evaluate(() => window.dispatchEvent(new Event('math-game-update-ready')));
+      assert(await p.locator('#appStatusBanner').isVisible(), `${engine}: update banner visible`);
+      assert(await p.locator('#reloadUpdateBtn').isVisible());
 
       assert.deepEqual(errors, [], `${engine}: unexpected pageerror`);
       await ctx.close();

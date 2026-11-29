@@ -342,6 +342,7 @@ function update(dt, now) {
               gameRuntime.state.hitFlashUntil = now + 260;
               gameRuntime.showToast("몬스터에게 맞았습니다. 거리를 벌리세요!");
               gameRuntime.sfx("hit");
+              gameRuntime.v2?.vibrate?.([45]);
             }
             gameRuntime.player.invincible = 940;
           }
@@ -402,6 +403,7 @@ function update(dt, now) {
           if (e.boss) {
             gameRuntime.unlockAchievement("boss", "수학 보스 격파");
             gameRuntime.showToast(`${e.name} 격파! 반짝이는 보스 왕관을 주우세요.`, true);
+            gameRuntime.v2?.vibrate?.([30, 25, 60]);
           }
           const expValue = e.boss ? 150 : e.elite ? 24 : e.tiny ? 7 : 12;
           const expCount = e.boss ? 10 : e.elite ? 4 : e.tiny ? 1 : 2;

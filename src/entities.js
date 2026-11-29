@@ -894,6 +894,12 @@ function draw() {
         if (s.quizActive && !s.mathPopup) {
           for (const orb of gameRuntime.answerOrbs) drawOffscreenMarker(orb.x, orb.y, String(orb.value), "#38bdf8", "#082f49");
         }
+        const evIcons = { merchant: ["🦝 상인", "#fde68a", "#78350f"], altar: ["⛩️ 제단", "#c4b5fd", "#2e1065"], treasure: ["🎁 보물", "#fcd34d", "#78350f"], secret: ["🌀 포털", "#93c5fd", "#1e3a8a"] };
+        for (const ev of gameRuntime.v3?.content?.events || []) {
+          if (ev.used || gameRuntime.distance(ev, gameRuntime.player) > 1400) continue;
+          const spec = evIcons[ev.type];
+          if (spec) drawOffscreenMarker(ev.x, ev.y, spec[0], spec[1], spec[2]);
+        }
         const drawTopPill = (text, bg, fg, border) => {
           ctx.save();
           ctx.font = "700 13px Pretendard Variable, Malgun Gothic, sans-serif";
@@ -1019,7 +1025,7 @@ function draw() {
         gameRuntime.ctx.restore();
       }
 
-      if (gameRuntime.state.paused && !gameRuntime.state.levelUpPending && !gameRuntime.state.mathPopup && !gameRuntime.state.merchantOpen) {
+      if (gameRuntime.state.paused && !gameRuntime.state.levelUpPending && !gameRuntime.state.mathPopup && !gameRuntime.state.merchantOpen && !gameRuntime.v2?.playUI?.isOpen) {
         gameRuntime.ctx.fillStyle = "rgba(0,0,0,.46)";
         gameRuntime.ctx.fillRect(0, 0, gameRuntime.canvas.width, gameRuntime.canvas.height);
         gameRuntime.ctx.fillStyle = "#fff";

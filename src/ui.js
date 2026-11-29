@@ -1,5 +1,6 @@
 import {createBGM} from './bgm.js';
 import {createWorldSynth} from './v3/music.js';
+import {EVOLUTIONS,eligibleEvolution} from './v3/weapons-data.js';
 // Extracted from upstream. Cross-system state is supplied by the shared runtime.
 import {spriteMarkup} from './sprites.js';
 export function createSystem(gameRuntime) {
@@ -210,6 +211,9 @@ function openLevelUpPanel() {
         }
         if (gameRuntime.state.levelUpQueue > 1) {
           parts.push(`<span class="queuePill">남은 선택 ${gameRuntime.state.levelUpQueue}회</span>`);
+        }
+        if (gameRuntime.v3?.weapons && EVOLUTIONS.some(rec => eligibleEvolution(rec, gameRuntime.v3.weapons.levels, gameRuntime.v3.weapons.passives, gameRuntime.v3.weapons.evolved))) {
+          parts.push(`<span class="queuePill">✨ 진화 준비 완료 · 보물상자 개봉!</span>`);
         }
         statusEl.innerHTML = parts.join("");
       }

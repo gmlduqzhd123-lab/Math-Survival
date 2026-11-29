@@ -167,3 +167,33 @@ body.reduce-motion #questionBox.newQuestion{animation:none}
  #classReport,#classReport *,#learningReport,#learningReport *{visibility:visible!important}
  #classReport,#learningReport{position:static!important;color:#000!important}
 }
+.studyPresets{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.studyPresets button{flex:1 1 130px;min-height:42px;padding:6px 10px;border-radius:12px;border:2px solid #9fbcae;background:#eef7ea;color:var(--ink-forest,#2f4a2e);font-size:13px;font-weight:750}
+.mixedUnitsBox{margin:8px 0 4px;padding:6px 10px;border-radius:12px;background:#f4f8ef;border:1px solid #c4d6cd}
+.mixedUnitsBox summary{cursor:pointer;font-size:13px;font-weight:750;color:var(--ink-forest,#2f4a2e)}
+.mixedUnitList{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mixedUnitChip{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;background:#fffdf7;border:1px solid #b6cdbd;font-size:12px;font-weight:650}
+.learningTrend{margin:8px 0 12px;padding:10px 12px;border-radius:14px;background:#f6faf2;border:1.5px solid #c4d6cd}
+.streakHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.streakBadge{font-size:14px;font-weight:800;color:#8a4508;background:#fff0c8;border:1px solid #e6b85c;padding:2px 10px;border-radius:999px}
+.streakStrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0}
+.streakDay{text-align:center;font-size:11px;padding:4px 2px;border-radius:8px;background:#eceee7;color:#5c6b63;font-weight:700}
+.streakDay.on{background:#2e7d3a;color:#fff}
+.trendChart{display:block;width:100%;max-width:360px;height:auto;margin:6px auto;background:#fffdf7;border:1px solid #d5e2c9;border-radius:10px}
+.misconceptionBox{margin:10px 0;padding:10px 12px;border-radius:14px;background:#fff6ea;border:1.5px solid #e6c69c}
+.misconceptionBox h3,.classMisconceptions h4{margin:0 0 6px;font-size:14px;color:#7a3e08}
+.misconceptionRow{margin:6px 0;font-size:13px;line-height:1.45}
+.misconceptionRow strong{display:block;color:#7a2416}
+.misconceptionRow small{display:block;color:#5b4a22}
+.classFilterRow{margin:8px 0}
+.classFilterRow label{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:750;color:var(--ink-forest,#2f4a2e)}
+.evolutionTracker{font-size:11px;font-weight:750;color:#ffe69b}
+.evolutionTracker:empty{display:none}
+.dailyCalendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:6px}
+.dailyStamp{text-align:center;font-size:11px;padding:3px 2px;border-radius:8px;background:#f0f3eb;color:#4f6358;font-weight:700}
+.dailyStamp.on{background:#fff0c8;border:1px solid #d9ab43;color:#6e4305}
+.appStatusBanner{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:190;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;background:#163f35;color:#fffaf0;border:2px solid #9fd3b8;box-shadow:0 8px 20px #0004;font-size:13px;font-weight:700;max-width:calc(100vw - 24px)}
+.appStatusBanner[hidden]{display:none!important}
+.appStatusBanner button{min-height:32px;padding:3px 10px;border-radius:999px;background:#ffdc84;color:#38381f;border:1.5px solid #fff1c4;font-size:12px;font-weight:800}
+body.high-contrast #startPanel .card,body.high-contrast .card,body.high-contrast dialog{background:#fff!important;color:#000!important;border-color:#000!important}
+body.high-contrast button:focus-visible,body.high-contrast select:focus-visible,body.high-contrast input:focus-visible{outline:4px solid #1d4ed8!important;outline-offset:2px}
