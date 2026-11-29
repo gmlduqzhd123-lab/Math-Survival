@@ -72,6 +72,7 @@ fs.mkdirSync(out, { recursive: true });
       assert.equal(await p.locator('#copyTaskURL').isDisabled(), false);
       assert.equal(await p.locator('#qrTaskURL').isDisabled(), false);
 
+      const taskUrl = await p.inputValue('#taskURL');
       await p.click('#copyTaskURL');
       assert((await p.textContent('#taskStatus')).length > 0);
 
@@ -88,7 +89,7 @@ fs.mkdirSync(out, { recursive: true });
         studentNo: 7,
         config: { grade: 3, mode: 'explore' },
         outcome: 'complete',
-        answers: [{ unit: 'g3-add', type: 'add', level: 2, text: '12 + 23 = ?', answer: '35', correct: false }]
+        answers: [{ unit: 'g3-add', type: 'add', level: 2, text: '12 + 23 = ?', selected: '12', answer: '35', correct: false }]
       };
       await p.setInputFiles('#classFiles', [{
         name: 'student7.json',
@@ -99,6 +100,12 @@ fs.mkdirSync(out, { recursive: true });
       assert(await p.locator('#classReport .classSummaryCard').isVisible());
       assert(await p.locator('#classReport .weakConceptRow').isVisible());
       assert((await p.textContent('#classReport .classTable')).includes('7번'));
+      await p.click('.studentDetailBtn[data-student-key="7번"]');
+      assert(await p.locator('#studentDetail').isVisible(), `${engine}: studentDetail visible`);
+      assert((await p.textContent('#studentDetail')).includes('12 + 23 = ?'));
+      await p.click('.studentDetailBtn[data-student-key="7번"]');
+      assert.equal(await p.locator('#studentDetail').isVisible(), false);
+      assert.equal(await p.locator('#classPrint').isDisabled(), false);
 
       const [studentDl] = await Promise.all([
         p.waitForEvent('download'),
@@ -123,6 +130,36 @@ fs.mkdirSync(out, { recursive: true });
       });
       assert.equal(await p.locator('#questionVisual svg.qvCompact').count(), 1, `${engine}: shapes qvCompact SVG rendered`);
       assert.equal(await p.locator('#questionVisual svg.qvCompact polygon').count(), 1);
+
+      // Q key during gameplay must NOT quit immediately
+      await p.keyboard.press('q');
+      assert.equal(await p.evaluate(() => __game.state.running), true, `${engine}: Q key must not quit run`);
+
+      // Merchant popup can be dismissed with Escape
+      await p.evaluate(() => {
+        const c = __game.v3.content;
+        c.interact(c.spawnEvent('merchant'));
+      });
+      await p.locator('#merchantPopup').waitFor({ state: 'visible' });
+      await p.keyboard.press('Escape');
+      assert.equal(await p.locator('#merchantPopup').count(), 0, `${engine}: Escape closes merchantPopup`);
+      assert.equal(await p.evaluate(() => !__game.state.merchantOpen && !__game.state.paused), true);
+
+      // In-game pause menu audio controls sync with home controls
+      await p.click('#pauseBtn');
+      await p.locator('#playMenu[open]').waitFor({ state: 'visible' });
+      await p.click('#playPreferences > summary');
+      assert.equal(await p.inputValue('#menuBgmStyle'), 'world');
+      await p.evaluate(() => {
+        const mv = document.getElementById('menuMusicVolume');
+        mv.value = '0.35';
+        mv.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      assert.equal(await p.inputValue('#musicVolume'), '0.35');
+      await p.selectOption('#menuBgmStyle', 'mp3');
+      assert.equal(await p.inputValue('#bgmStyle'), 'mp3');
+      await p.click('#resumePlay');
+      await p.locator('#playMenu[open]').waitFor({ state: 'hidden' });
 
       // Dash button cooling state
       await p.click('#dashBtn');
@@ -167,11 +204,23 @@ fs.mkdirSync(out, { recursive: true });
 
       await p.screenshot({ path: `${out}/${engine}-results.png` });
 
+      // Keyboard arrow navigation works inside #gameOverPanel
+      await p.keyboard.press('ArrowDown');
+      assert.equal(await p.evaluate(() => document.getElementById('gameOverPanel').contains(document.activeElement)), true, `${engine}: arrow focus inside gameOverPanel`);
+
       // Clicking #retryWrongBtn immediately launches explore mode on the missed unit
       await p.click('#retryWrongBtn');
       await p.waitForFunction(() => __game.state.running && __game.v2.config.mode === 'explore' && __game.v2.config.unit === 'g1-shapes');
 
-      // Return to home and test #mathPopup 2-step hint + data-state
+      // Return to home, verify #masteryDashboard quick practice button, then test #mathPopup number keys
+      await p.click('#pauseBtn');
+      await p.click('#mainMenuBtn');
+      if (!await p.locator('#homeExtras').evaluate(e => e.open)) await p.click('#homeExtras > summary');
+      if (!await p.locator('#recordManager').evaluate(e => e.open)) await p.click('#recordManager > summary');
+      assert(await p.locator('#masteryDashboard .masteryCard').count() >= 1, `${engine}: masteryDashboard populated`);
+      await p.click('#masteryDashboard .practiceUnitBtn');
+      await p.waitForFunction(() => __game.state.running && __game.v2.config.mode === 'explore');
+
       await p.click('#pauseBtn');
       await p.click('#mainMenuBtn');
       await require('./home-settings.cjs')(p);
@@ -190,11 +239,16 @@ fs.mkdirSync(out, { recursive: true });
         const ans = __game.state.problem.answer;
         return [...document.querySelectorAll('#popupOptions button')].findIndex(b => !__game.v2.isCorrect(b.textContent, ans));
       });
-      await p.locator('#popupOptions button').nth(wrongIdx).click();
+      await p.keyboard.press(String(wrongIdx + 1));
       assert.equal(await p.locator('#popupOptions button[data-state="correct"]').count(), 1);
       assert.equal(await p.locator('#popupOptions button[data-state="wrong"]').count(), 1);
       await p.click('#popupContinue');
       assert.equal(await p.locator('#mathPopup').isVisible(), false);
+
+      // Verify shared ?task= URL banner shows concrete assignment details
+      await p.goto(taskUrl + '&qa=1');
+      await p.waitForFunction(() => window.__game);
+      assert.match(await p.textContent('#taskStatus'), /📌 선생님 과제 · \d+학년/);
 
       assert.deepEqual(errors, [], `${engine}: unexpected pageerror`);
       await ctx.close();

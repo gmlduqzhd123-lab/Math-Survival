@@ -38,5 +38,36 @@ export function renderQuestionVisual(problem,element){
   }
   html=svg(`${segs}<text x="180" y="54" text-anchor="middle" font-size="13" font-weight="700" fill="#253e3b">■ ${a}/${d}  +  ▤ ${b}/${d}  =  ?</text>`,'qvCompact','0 0 360 64');
  }
+ if(problem.type==='fractionSubtract'){
+  const d=Math.max(1,Number(problem.operands[2])||1),w=300,x0=30,rem=Math.max(0,a-b);
+  let segs='';
+  if(d<=24){
+   const sw=w/d;
+   for(let i=0;i<d;i++){
+    const fill=i<rem?'#538d78':i<a?'url(#qvHatch)':'#fffdf7';
+    segs+=`<rect x="${x0+i*sw}" y="8" width="${sw}" height="24" fill="${fill}" stroke="#2f4a2e" stroke-width="1.2"/>`;
+   }
+  }else{
+   const w1=Math.min(w,rem/d*w),w2=Math.min(w-w1,b/d*w);
+   segs=`<rect x="${x0}" y="8" width="${w}" height="24" fill="#fffdf7" stroke="#2f4a2e" stroke-width="1.5"/><rect x="${x0}" y="8" width="${w1}" height="24" fill="#538d78" stroke="#2f4a2e" stroke-width="1.2"/><rect x="${x0+w1}" y="8" width="${w2}" height="24" fill="url(#qvHatch)" stroke="#8a5a12" stroke-width="1.2"/>`;
+  }
+  html=svg(`${segs}<text x="180" y="54" text-anchor="middle" font-size="13" font-weight="700" fill="#253e3b">■+▤ ${a}/${d}  −  ▤ ${b}/${d}  =  ?</text>`,'qvCompact','0 0 360 64');
+ }
+ if(problem.type==='decimalPlace'){
+  const n=Math.max(0,Math.min(10,Number(a)||0)),x0=50,sw=26;let segs='';
+  for(let i=0;i<10;i++)segs+=`<rect x="${x0+i*sw}" y="8" width="${sw}" height="24" fill="${i<n?'#538d78':'#fffdf7'}" stroke="#2f4a2e" stroke-width="1.3"/>`;
+  html=svg(`${segs}<text x="50" y="50" font-size="11" font-weight="700" fill="#425d53">0</text><text x="180" y="52" text-anchor="middle" font-size="12" font-weight="700" fill="#253e3b">1을 10등분(한 칸 0.1) · 색칠 ${n/10}</text><text x="305" y="50" font-size="11" font-weight="700" fill="#425d53">1</text>`,'qvCompact','0 0 360 64');
+ }
+ if(problem.type==='length'){
+  html=svg(`<rect x="35" y="14" width="290" height="18" rx="4" fill="#fff0c8" stroke="#2f4a2e" stroke-width="1.8"/><path d="M35 32 V38 M107 26 V32 M180 24 V32 M252 26 V32 M325 32 V38" stroke="#2f4a2e" stroke-width="1.5"/><text x="180" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="#253e3b">1 m = 100 cm  ·  ${a} m = □ cm</text>`,'qvCompact','0 0 360 64');
+ }
+ if(problem.type==='time'){
+  html=svg(`<circle cx="72" cy="30" r="20" fill="#fff0c8" stroke="#2f4a2e" stroke-width="2"/><line x1="72" y1="30" x2="72" y2="16" stroke="#c6362b" stroke-width="2.2" stroke-linecap="round"/><line x1="72" y1="30" x2="82" y2="30" stroke="#2f4a2e" stroke-width="2" stroke-linecap="round"/><rect x="112" y="16" width="210" height="24" rx="8" fill="#dcefff" stroke="#2666b0" stroke-width="1.6"/><text x="217" y="33" text-anchor="middle" font-size="12" font-weight="700" fill="#253e3b">1분 = 60초  ·  ${a}분 = □초</text>`,'qvCompact','0 0 360 64');
+ }
+ if(problem.type==='probability'){
+  const red=Math.max(0,Number(a)||0),total=Math.max(1,Number(b)||2),gap=Math.min(40,180/total),start=180-((total-1)*gap)/2;let balls='';
+  for(let i=0;i<total;i++){const fill=i<red?'#d9483b':'#d6ebd9';balls+=`<circle cx="${start+i*gap}" cy="22" r="12" fill="${fill}" stroke="#2f4a2e" stroke-width="1.8"/>`;}
+  html=svg(`<rect x="120" y="6" width="120" height="32" rx="10" fill="#fffaf0" stroke="#9fbcae" stroke-width="1.5"/>${balls}<text x="180" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#253e3b">● 빨강 ${red}개 / 전체 ${total}개 · 가능성 = ?</text>`,'qvCompact','0 0 360 64');
+ }
  element.innerHTML=html;element.hidden=!html;
 }

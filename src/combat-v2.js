@@ -13,7 +13,7 @@ export function createCombatV2(r,settings){
  let hazards=[],lines=[],lastShield=0;const s=r.state,p=r.player;
  function reset(){hazards=[];lines=[];lastShield=0;s.newWeapons={storm:0,compass:0,fraction:0,lightning:0};s.weaponTimes={};s.evolved={};s.skillReady=0;s.bossKills=0;}
  function evolved(key){if(s.newWeapons[key]>=3&&s.bestCombo>=5){if(!s.evolved[key])r.showToast(WEAPONS[key].evolution+' 진화! (Lv.3 + 최고 5콤보)');s.evolved[key]=true;}return !!s.evolved[key];}
- function damage(amount){if(p.invincible>0)return;if(s.shield>0)s.shield--;else{s.hp-=amount;s.combo=0;s.hitFlashUntil=r.gameNow()+260;}p.invincible=850;r.sfx('hit');}
+ function damage(amount){if(p.invincible>0)return;if(s.shield>0){s.shield--;r.showToast('보호막이 공격을 막았습니다!');r.explode(p.x,p.y,80,22,false);r.sfx('shield');}else{s.hp-=amount*(1-(r.v3?.weapons.passives.armor||0)*.06);s.combo=0;s.hitFlashUntil=r.gameNow()+260;r.sfx('hit');}p.invincible=850;}
  function skill(){if(!s.running||s.paused||r.gameNow()<s.skillReady)return;s.skillReady=r.gameNow()+14000;const id=s.character;if(r.v3?.content.skill())return;
   if(id==='mage'){s.freezeUntil=r.gameNow()+3000;r.explode(p.x,p.y,350,90,true);}
   else if(id==='guardian'){s.hp=Math.min(s.maxHp,s.hp+45);s.shield=Math.min(8,s.shield+2);r.explode(p.x,p.y,160,50,true);}
@@ -35,16 +35,17 @@ export function createCombatV2(r,settings){
  function tick(now){
   bossPatterns(now);for(const h of hazards)if(now>=h.fireAt&&now<h.expireAt&&hazardContains(h,p))damage(h.damage);hazards=hazards.filter(h=>now<h.expireAt);
   lines=lines.filter(l=>now<l.until);
+  const rainbowMul=now<s.rainbowUntil?1.22:1,feverMul=now<s.feverUntil?1/1.35:1;
   for(const [key,lvl] of Object.entries(s.newWeapons)){
    if(!lvl||!WEAPONS[key])continue;const ev=evolved(key),mul=ev?2:1;
    if(key==='fraction'){
-    if(now-lastShield>=1000){lastShield=now;for(const e of r.enemies){if(Math.hypot(e.x-p.x,e.y-p.y)<75+e.r)r.damageEnemy(e,(12+lvl*5)*mul);}}
+    if(now-lastShield>=1000){lastShield=now;for(const e of r.enemies){if(Math.hypot(e.x-p.x,e.y-p.y)<75+e.r)r.damageEnemy(e,(12+lvl*5)*mul*rainbowMul);}}
     if(now-(s.weaponTimes.fraction||0)>10000){s.shield=Math.min(8,s.shield+(ev?2:1));s.weaponTimes.fraction=now;}continue;
    }
-   if(now-(s.weaponTimes[key]||0)<(key==='lightning'?1700:2200)/mul||!r.enemies.length)continue;s.weaponTimes[key]=now;
-   if(key==='storm'){for(let i=0;i<6+lvl*2;i++){const angle=i*Math.PI*2/(6+lvl*2);r.projectiles.push({kind:'orb',x:p.x,y:p.y,vx:Math.cos(angle)*6,vy:Math.sin(angle)*6,r:8,damage:(15+lvl*5)*mul,life:75,pierce:ev?2:0,color:'#67e8f9'});}}
-   if(key==='compass'){for(let i=0;i<(ev?4:2);i++)r.projectiles.push({kind:'boomerang',x:p.x,y:p.y,t:0,angle:i*Math.PI/2,speed:7,r:14,damage:(25+lvl*8)*mul,life:95,pierce:2,color:'#facc15'});}
-   if(key==='lightning'){let from={x:p.x,y:p.y};const targets=[...r.enemies].sort((a,b)=>r.distance(a,p)-r.distance(b,p)).slice(0,lvl+(ev?3:0));for(const e of targets){r.damageEnemy(e,(30+lvl*8)*mul);lines.push({x:from.x,y:from.y,tx:e.x,ty:e.y,until:now+250});from=e;}r.sfx('speed');}
+   if(now-(s.weaponTimes[key]||0)<(key==='lightning'?1700:2200)/mul*feverMul||!r.enemies.length)continue;s.weaponTimes[key]=now;
+   if(key==='storm'){for(let i=0;i<6+lvl*2;i++){const angle=i*Math.PI*2/(6+lvl*2);r.projectiles.push({kind:'orb',x:p.x,y:p.y,vx:Math.cos(angle)*6,vy:Math.sin(angle)*6,r:8,damage:(15+lvl*5)*mul*rainbowMul,life:75,pierce:ev?2:0,color:'#67e8f9'});}}
+   if(key==='compass'){for(let i=0;i<(ev?4:2);i++)r.projectiles.push({kind:'boomerang',x:p.x,y:p.y,t:0,angle:i*Math.PI/2,speed:7,r:14,damage:(25+lvl*8)*mul*rainbowMul,life:95,pierce:2,color:'#facc15'});}
+   if(key==='lightning'){let from={x:p.x,y:p.y};const targets=[...r.enemies].sort((a,b)=>r.distance(a,p)-r.distance(b,p)).slice(0,lvl+(ev?3:0));for(const e of targets){r.damageEnemy(e,(30+lvl*8)*mul*rainbowMul);lines.push({x:from.x,y:from.y,tx:e.x,ty:e.y,until:now+250});from=e;}r.sfx('speed');}
   }
  }
  function draw(now){const ctx=r.ctx;

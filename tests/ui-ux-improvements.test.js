@@ -6,9 +6,10 @@ import { strategyHint } from '../src/v3/math-combat.js';
 import { renderQuestionVisual } from '../src/question-visual.js';
 import { generateProblem } from '../src/math-engine.js';
 import { createStore } from '../src/storage.js';
-import { studentCSV } from '../src/v3/teacher.js';
+import { studentCSV, mergeResults } from '../src/v3/teacher.js';
 import { TRACKS, createWorldSynth } from '../src/v3/music.js';
 import { createProgress } from '../src/v3/progress.js';
+import { speakableMath } from '../src/speech.js';
 
 const curriculum = JSON.parse(fs.readFileSync(new URL('../data/curriculum.json', import.meta.url), 'utf8'));
 
@@ -226,4 +227,65 @@ test('월드별 6곡 BGM 트랙과 모험 정산 내역 lastSettlement를 제공
   assert.equal(progress.lastSettlement.runId, 'r1');
   assert.equal(progress.lastSettlement.runGold, 25);
   assert(progress.lastSettlement.totalGold >= 25);
+});
+
+test('speakableMath는 각도와 빈칸 뺄셈 기호를 자연스러운 한국어로 변환한다', () => {
+  assert.equal(speakableMath('60° + 70° = ?°'), '60도 더하기 70도 는 ?도');
+  assert.equal(speakableMath('10 − □ = 4'), '10 빼기 빈칸 은 4');
+});
+
+test('추가 시각 자료(fractionSubtract·decimalPlace·length·time·probability)도 qvCompact SVG를 생성한다', () => {
+  const host = { innerHTML: '', hidden: true };
+  for (const problem of [
+    { type: 'fractionSubtract', operands: [5, 2, 7], grade: 4 },
+    { type: 'decimalPlace', operands: [6], grade: 3 },
+    { type: 'length', operands: [4], grade: 2 },
+    { type: 'time', operands: [3], grade: 3 },
+    { type: 'probability', operands: [1, 2], grade: 6 }
+  ]) {
+    renderQuestionVisual(problem, host);
+    assert.equal(host.hidden, false, `${problem.type} visual hidden`);
+    assert(host.innerHTML.includes('class="qvCompact"'), `${problem.type} missing qvCompact`);
+    assert(host.innerHTML.includes('viewBox="0 0 360 64"'), `${problem.type} missing compact viewBox`);
+  }
+});
+
+test('sw.js APP_SHELL은 icon-maskable-512.png를 포함하며 중복이 없다', () => {
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const shellMatch = sw.match(/APP_SHELL\s*=\s*\[([\s\S]*?)\]/);
+  const shellEntries = [...shellMatch[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  assert(shellEntries.includes('./icons/icon-maskable-512.png'));
+  assert.equal(new Set(shellEntries).size, shellEntries.length);
+});
+
+test('mergeResults는 학생별 오답 상세 wrongByStudent를 집계하고 createWorldSynth는 음소거 시 오실레이터를 생성하지 않는다', () => {
+  const rec = {
+    schemaVersion: 2,
+    sessionId: 'wrong-list-check',
+    date: '2026-11-24T00:00:00.000Z',
+    studentNo: 12,
+    config: { grade: 3, mode: 'explore' },
+    outcome: 'complete',
+    answers: [
+      { unit: 'g3-div', type: 'divide', level: 1, text: '8 ÷ 2 = ?', selected: '3', answer: '4', correct: false },
+      { unit: 'g3-div', type: 'divide', level: 1, text: '6 ÷ 2 = ?', selected: '3', answer: '3', correct: true }
+    ]
+  };
+  const merged = mergeResults([{ name: '12.json', text: JSON.stringify(rec) }]);
+  assert.equal(merged.students['12번'].total, 2);
+  assert.equal(merged.students['12번'].correct, 1);
+  assert.equal(merged.wrongByStudent['12번'].length, 1);
+  assert.equal(merged.wrongByStudent['12번'][0].text, '8 ÷ 2 = ?');
+
+  let oscCalls = 0;
+  const ctx = {
+    state: 'running',
+    currentTime: 0,
+    createOscillator() { oscCalls++; return { type: 'sine', frequency: { value: 0 }, connect() {}, start() {}, stop() {} }; },
+    createGain() { return { connect() {}, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} } }; }
+  };
+  const synth = createWorldSynth(ctx, {}, () => 'forest', () => true);
+  synth.start();
+  assert.equal(oscCalls, 0);
+  synth.stop();
 });

@@ -579,9 +579,6 @@ function returnToMainMenu(options) {
       gameRuntime.state.levelUpPending = false;
       gameRuntime.state.levelUpQueue = 0;
       gameRuntime.state.hitFlashUntil = 0;
-      lastDashPct = 100;
-      gameRuntime.dashBtn?.classList.remove("cooling");
-      gameRuntime.dashBtn?.style.setProperty("--dash-pct", "100%");
       gameRuntime.state.quizActive = false;
 
       gameRuntime.enemies = [];

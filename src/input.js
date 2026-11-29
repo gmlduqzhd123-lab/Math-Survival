@@ -6,7 +6,11 @@ export function installInput(r) {
     const menu=document.getElementById('playMenu');
     if(menu?.open)return menu;
     if(!r.state.running){
+      const exit=document.getElementById('exitPanel');
+      if(exit&&!exit.classList.contains('hidden'))return exit;
       if([...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some(dialog=>dialog.getClientRects().length))return null;
+      const over=document.getElementById('gameOverPanel');
+      if(over&&!over.classList.contains('hidden'))return over;
       const home=document.getElementById('startPanel');return home?.getClientRects().length&&!home.classList.contains('hidden')?home:null;
     }
     if(r.state.mathPopup)return document.getElementById(r.state.explanationPending?'popupContinue':'popupOptions');
@@ -32,7 +36,7 @@ export function installInput(r) {
   function navigateChoice(panel,key){
     const buttons=choices(panel);if(!buttons.length)return;
     let index=buttons.indexOf(document.activeElement);
-    if(index<0){(panel.id==='startPanel'?buttons.find(button=>button.id==='startBtn')||buttons[0]:buttons[0]).focus();return;}
+    if(index<0){const preferred=panel.id==='startPanel'?'startBtn':panel.id==='gameOverPanel'?'restartBtn':'';(preferred&&buttons.find(button=>button.id===preferred)||buttons[0]).focus();return;}
     if(key==='enter'){buttons[index].click();return;}
     let next;
     if(key==='arrowleft'||key==='arrowright')next=buttons[(index+(key==='arrowright'?1:-1)+buttons.length)%buttons.length];
@@ -88,6 +92,12 @@ export function installInput(r) {
     // A held Enter must not consume another reward, answer or continue action.
     if(key==='enter'&&choiceEnterHeld){e.preventDefault();return;}
     const panel=choicePanel();
+    if(panel&&['answerAccess','popupOptions'].includes(panel.id)&&['1','2','3','4'].includes(key)){
+      if(e.repeat||choiceEnterHeld){e.preventDefault();return;}
+      const buttons=choices(panel),pick=buttons[Number(key)-1];
+      if(pick){e.preventDefault();if(panel.id==='answerAccess')for(const arrow of ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']){r.keys[arrow]=false;r.keys[arrow.toLowerCase()]=false;}else clear();pick.focus();pick.click();}
+      return;
+    }
     if(panel&&['arrowup','arrowdown','arrowleft','arrowright','enter'].includes(key)&&
       !(key==='enter'&&e.target.closest?.('button')&&!panel.contains(e.target))){
       e.preventDefault();
@@ -98,9 +108,9 @@ export function installInput(r) {
     }
     if(!r.state.running)return;
     if(key===' '&&e.target?.closest?.('button,summary'))return;
-    if(e.repeat && ['p','e','q','escape'].includes(key)) return;
+    if(e.repeat && ['p','e','escape'].includes(key)) return;
+    if(key==='escape'&&r.state.merchantOpen){e.preventDefault();r.v3?.content?.closeShop?.();return;}
     if(key==='escape') {e.preventDefault(); r.v2.pause(); return;}
-    if(key==='q') {r.quitGame();return;}
     if(key==='p') {r.v2.pause();return;}
     if(r.state.paused) return;
     if(key==='e') r.v2.combat.skill();

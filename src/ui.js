@@ -79,7 +79,7 @@ function startPersistentMusic() {
       if(!gameRuntime.audioReady)return;
       if(gameRuntime.bgmStyle==='world'){
         if(gameRuntime.mp3Gain)gameRuntime.mp3Gain.gain.value=0;
-        gameRuntime.worldSynth??=createWorldSynth(gameRuntime.audioCtx,gameRuntime.musicGain,()=>gameRuntime.state?.currentMapKey||'forest');
+        gameRuntime.worldSynth??=createWorldSynth(gameRuntime.audioCtx,gameRuntime.musicGain,()=>(gameRuntime.state?.running?gameRuntime.state.currentMapKey:gameRuntime.mapSelect?.value)||gameRuntime.state?.currentMapKey||'forest',()=>!!gameRuntime.muted);
         gameRuntime.worldSynth.start();
         return;
       }

@@ -18,7 +18,7 @@ export function createWeapons(r,battle){let levels={},passives={},evolved={},tim
   return true;
  }
  function syncLegacy(){levels.magic=Math.max(levels.magic||1,Math.min(3,Math.floor((s.attackPower-20)/5)));for(const [id,field]of Object.entries({satellite:'satelliteLevel',laser:'laserLevel',boomerang:'boomerangLevel',chalk:'chalkRainLevel'}))if(s[field])levels[id]=s[field];for(const id of ['storm','compass','fraction','lightning'])if(s.newWeapons[id])levels[id]=s.newWeapons[id];}
- function tick(now){syncLegacy();for(const [id,level]of Object.entries(levels)){if(!NEW_WEAPONS[id])continue;const stats=weaponStats(id,Math.min(level,5),passives,!!evolved[id],breaks[id]||0);if(now-(times[id]||0)>=stats.cooldown&&attack(id,stats,now))times[id]=now;}
+ function tick(now){syncLegacy();const feverMul=now<s.feverUntil?0.72:1,rainbowMul=now<s.rainbowUntil?1.22:1;for(const [id,level]of Object.entries(levels)){if(!NEW_WEAPONS[id])continue;const stats=weaponStats(id,Math.min(level,5),passives,!!evolved[id],breaks[id]||0);if(now-(times[id]||0)>=Math.max(160,stats.cooldown*feverMul)&&attack(id,{...stats,damage:stats.damage*rainbowMul},now))times[id]=now;}
   for(const fx of effects)if(fx.style==='orbit'&&now<fx.until){const a=now/450+fx.offset;fx.x=p.x+Math.cos(a)*fx.orbitRadius;fx.y=p.y+Math.sin(a)*fx.orbitRadius;for(const e of battle.grid.near(fx.x,fx.y,35))if(!fx.hits.has(e.uid||e)){fx.hits.add(e.uid||e);hit(e,fx.damage);}}
   for(const fx of effects)if(now<fx.until&&fx.style==='zone'&&now>=(fx.nextHit||0)){fx.nextHit=now+550;for(const e of battle.grid.near(fx.x,fx.y,fx.r))hit(e,fx.damage);}
   effects=effects.filter(fx=>now<fx.until).slice(-60);

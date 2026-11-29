@@ -9,7 +9,7 @@ export const TRACKS={
 };
 export const frequency=midi=>440*2**((midi-69)/12);
 
-export function createWorldSynth(context,target,getWorldKey){
+export function createWorldSynth(context,target,getWorldKey,isMuted){
  let timer=null,step=0,active=false;
  function note(freq,dur,type,vol){
   try{
@@ -24,7 +24,7 @@ export function createWorldSynth(context,target,getWorldKey){
  }
  function tick(){
   if(!active)return;
-  if(context.state!=='running'){timer=setTimeout(tick,250);return;}
+  if(isMuted?.()||context.state!=='running'){timer=setTimeout(tick,300);return;}
   const track=TRACKS[getWorldKey?.()]||TRACKS.forest,dur=Math.max(0.14,(track.tempo*0.85)/1000);
   note(frequency(track.lead[step%track.lead.length]),dur,track.voice,0.34);
   if(step%2===0)note(frequency(track.bass[Math.floor(step/2)%track.bass.length]),dur*1.7,'triangle',0.22);

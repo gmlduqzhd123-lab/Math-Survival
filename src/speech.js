@@ -5,7 +5,8 @@ const topic=before=>{const c=before.trim().slice(-1);if(/[013678]/.test(c))retur
 export function speakableMath(text){
  const words=String(text)
   .replace(FRACTION,(_,a,b)=>b+'분의 '+a)
-  .replace(/×/g,' 곱하기 ').replace(/÷/g,' 나누기 ').replace(/\+/g,' 더하기 ').replace(/[−-](?=\s*\d)/g,' 빼기 ')
+  .replace(/(\d+|□|\?)\s*°/g,'$1도')
+  .replace(/×/g,' 곱하기 ').replace(/÷/g,' 나누기 ').replace(/\+/g,' 더하기 ').replace(/[−-](?=\s*(?:\d|□))/g,' 빼기 ')
   .replace(/□/g,' 빈칸 ').replace(/:/g,' 대 ')
   .replace(/=\s*\?\s*cm/g,'= 몇 센티미터일까요?').replace(/=\s*\?\s*m\b/g,'= 몇 미터일까요?')
   .replace(/cm³/g,' 세제곱센티미터').replace(/cm²/g,' 제곱센티미터').replace(/(\d)\s*cm/g,'$1 센티미터').replace(/(\d)\s*m\b/g,'$1 미터').replace(/%/g,' 퍼센트');
@@ -13,6 +14,7 @@ export function speakableMath(text){
  return out.replace(/\s+/g,' ').trim();
 }
 export function canSpeak(){return typeof window!=='undefined'&&'speechSynthesis' in window&&typeof SpeechSynthesisUtterance==='function';}
+export function cancelSpeech(){if(!canSpeak())return;try{speechSynthesis.cancel();}catch{}}
 export function speak(text){
  if(!canSpeak()||!text)return false;
  try{
