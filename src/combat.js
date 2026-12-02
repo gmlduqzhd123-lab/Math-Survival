@@ -32,7 +32,7 @@ function checkLevelUp() {
       if (gameRuntime.state.levelUpQueue > 0 && !gameRuntime.state.levelUpPending && !gameRuntime.state.mathPopup) gameRuntime.openLevelUpPanel();
     }
 
-function upgradeOptions() {
+function upgradeOptions(all=false) {
       const options = [
         { emoji:"🐹", title:"캐릭터 성장", desc:"체력 한도가 15 늘어나고 체력도 회복해요. 조금 더 빠르게 움직여요.", apply(){ gameRuntime.state.maxHp+=15; gameRuntime.state.hp=gameRuntime.clamp(gameRuntime.state.hp+25+gameRuntime.state.healBonus,0,gameRuntime.state.maxHp); gameRuntime.player.speed+=0.12; } },
         { emoji:"❤️", sprite:"healing-heart", title:"회복력 강화", desc:"정답을 맞히거나 하트를 먹으면 체력이 더 많이 차요. 지금 체력을 회복하고 보호막도 하나 얻어요.", apply(){ gameRuntime.state.healBonus+=4; gameRuntime.state.shield=Math.min(8,gameRuntime.state.shield+1); gameRuntime.state.hp=gameRuntime.clamp(gameRuntime.state.hp+18,0,gameRuntime.state.maxHp); } },
@@ -46,13 +46,16 @@ function upgradeOptions() {
         { emoji:"✏️", sprite:"pencil-sword", slot:"chalk", title:"분필 비", desc:"하늘에서 분필이 떨어져 여러 몬스터를 맞혀요.", apply(){ gameRuntime.state.chalkRainLevel=Math.min(4,gameRuntime.state.chalkRainLevel+1); gameRuntime.state.weaponLevel++; } },
         { emoji:"🦉", title:"수학요정 강화", desc:"따라오는 펫이 더 세게, 더 자주 공격해요.", apply(){ gameRuntime.state.petLevel=Math.min(5,gameRuntime.state.petLevel+1); gameRuntime.state.weaponLevel++; } }
       ];
-      return selectUpgradeCards([...(gameRuntime.v3?gameRuntime.v3.weapons.filterLegacy(options):options), ...gameRuntime.v2.upgrades()],gameRuntime.v3?.weapons.levels||{});
+      const choices=[...(gameRuntime.v3?gameRuntime.v3.weapons.filterLegacy(options):options), ...gameRuntime.v2.upgrades()];
+      return all?choices:selectUpgradeCards(choices,gameRuntime.v3?.weapons.levels||{});
     }
 
 function chooseUpgrade(option) {
       if (!gameRuntime.state.levelUpPending) return;
       if (gameRuntime.levelUpPanel.contains(document.activeElement)) document.activeElement.blur();
       option.apply();
+      gameRuntime.state.upgradeTitles=[];
+      queueMicrotask(()=>gameRuntime.v2.saveRun());
       gameRuntime.state.levelUpQueue--;
       gameRuntime.state.levelUpPending = false;
       gameRuntime.levelUpPanel.classList.remove("show");

@@ -8,10 +8,10 @@ export function createContent(r,battle,weapons){let events=[],lastPet=0,lastEven
   if(event.type==='treasure'){r.spawnItem(event.x,event.y,'chest');r.spawnExpDrops(event.x,event.y,40,3);}
   if(event.type==='altar'){s.mathEnergy-=20;s.attackPower+=7;r.showToast('강화 제단 · 공격력 +7');}
   if(event.type==='secret'){const point=event.destination||r.randomPointAroundPlayer(450,800);p.x=point.x;p.y=point.y;p.invincible=1500;r.updateCamera();r.spawnItem(p.x+60,p.y,'chest');r.spawnExpDrops(p.x,p.y,75,3);}
-  r.sfx('item');return true;
+  r.sfx('item');queueMicrotask(()=>r.v2.saveRun());return true;
  }
  const goods=[{id:'heal',name:'숲의 수프 · 체력 +50',cost:20,apply(){s.hp=Math.min(s.maxHp,s.hp+50);}},{id:'shield',name:'보호 부적 · 보호막 +2',cost:25,apply(){s.shield=Math.min(8,s.shield+2);}},{id:'energy',name:'별빛 차 · 수학 에너지 +25',cost:25,apply(){s.mathEnergy=Math.min(100,(s.mathEnergy||0)+25);}},{id:'power',name:'힘의 연필 · 능력 강화 +1',cost:30,apply(){const card=weapons.upgrades().find(x=>x.title.startsWith('힘의 연필'));if(!card)return false;card.apply();}}];
- function closeShop(){if(!shop)return;shop.remove();shop=null;s.merchantOpen=false;s.paused=shopWasPaused;}
+ function closeShop(){if(!shop)return;shop.remove();shop=null;s.merchantOpen=false;s.paused=shopWasPaused;queueMicrotask(()=>r.v2.saveRun());}
  function available(good){if(good.id==='heal')return s.hp<s.maxHp;if(good.id==='shield')return s.shield<8;if(good.id==='energy')return (s.mathEnergy||0)<100;return weapons.upgrades().some(x=>x.title.startsWith('힘의 연필'));}
  function unavailableReason(good){if(!available(good)){if(good.id==='heal')return '체력 가득 참';if(good.id==='shield')return '보호막 최대';if(good.id==='energy')return '에너지 가득 참';return '강화 최대';}if(runGold<good.cost)return `골드 ${good.cost-runGold} 부족`;return '';}
  function purchase(id){const good=goods.find(g=>g.id===id);if(!shop||!good||runGold<good.cost||!available(good))return false;if(good.apply()===false)return false;runGold-=good.cost;r.sfx('item');r.showToast(good.name+' 구매 완료!');closeShop();return true;}
@@ -34,7 +34,7 @@ export function createContent(r,battle,weapons){let events=[],lastPet=0,lastEven
  function draw(now){const ctx=r.ctx;for(const event of [...events,...(r.v3?.world.sites||[])]){if(event.used||!r.isNearScreen(event.x,event.y))continue;const x=r.worldToScreenX(event.x),y=r.worldToScreenY(event.y);ctx.save();ctx.fillStyle='#fff5cd';ctx.strokeStyle='#daa856';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,event.r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.font='26px Segoe UI Emoji';ctx.textAlign='center';ctx.fillText(MAP_EVENTS[event.type].icon,x,y+9);ctx.font='12px Jua';ctx.fillStyle='#fff';ctx.fillText(MAP_EVENTS[event.type].name,x,y+45);ctx.restore();}
   if(pet!=='fairy'){const pos=r.petPosition(now);ctx.save();ctx.font='24px Segoe UI Emoji';ctx.textAlign='center';ctx.fillText(PETS[pet].icon,r.worldToScreenX(pos.x),r.worldToScreenY(pos.y)-18);ctx.restore();}
   if(NEW_CHARACTERS[s.character]){ctx.save();ctx.font='23px Segoe UI Emoji';ctx.textAlign='center';ctx.fillText(NEW_CHARACTERS[s.character].icon,r.worldToScreenX(p.x),r.worldToScreenY(p.y)-45);ctx.restore();}}
- function save(){return structuredClone({events,lastPet,lastEvent,lastMid,pet,runGold,revived,cleared:[...cleared]});}
- function load(d){closeShop();events=d.events;lastPet=d.lastPet;lastEvent=d.lastEvent;lastMid=d.lastMid;pet=d.pet;runGold=d.runGold;revived=d.revived;cleared=new Set(d.cleared);}
+ function save(){return structuredClone({events,lastPet,lastEvent,lastMid,pet,runGold,revived,cleared:[...cleared],shopOpen:!!shop});}
+ function load(d){closeShop();events=d.events;lastPet=d.lastPet;lastEvent=d.lastEvent;lastMid=d.lastMid;pet=d.pet;runGold=d.runGold;revived=d.revived;cleared=new Set(d.cleared);if(d.shopOpen)openShop({used:true});}
  return {start,tick,draw,closeShop,purchase,save,load,addGold,get goods(){return goods;},drawCharacter(now){return !!NEW_CHARACTERS[s.character]&&drawAnimation(r.ctx,s.character+'-walk',r.worldToScreenX(p.x),r.worldToScreenY(p.y),70,now,{direction:p.facing||0,moving:now<(p.movingUntil||0),reduced:r.v2.settings.reduced});},skill,petTick,preventDeath,killed,interact,spawnEvent,midBoss,get events(){return [...events,...(r.v3?.world.sites||[])];},get runGold(){return runGold;},get pet(){return pet;},get cleared(){return cleared;}};
 }

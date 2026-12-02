@@ -64,5 +64,5 @@ export function createCombatV2(r,settings){
   ctx.strokeStyle=CHARACTERS[s.character||'explorer'].color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(r.worldToScreenX(p.x),r.worldToScreenY(p.y),p.r+7,0,Math.PI*2);ctx.stroke();
  }
  function upgrades(){return Object.entries(WEAPONS).filter(([key])=>s.newWeapons[key]<3).map(([key,w])=>{const cur=s.newWeapons[key]||0;return {emoji:w.icon,sprite:WEAPON_SPRITES[key],badge:cur===0?'NEW':`Lv.${cur}→${cur+1}`,badgeKind:cur===0?'new':'level',title:w.name+' '+(cur+1)+'단계',desc:w.description+' 이미 있다면 더 강해져요.',tip:'3단계 + 정답 5번 연속 = '+w.evolution,apply(){s.newWeapons[key]++;s.weaponLevel++;}};});}
- return {reset,tick,draw,skill,upgrades,hazards:()=>hazards,evolved};
+ return {save:()=>({lastShield}),load(d){hazards=[];lines=[];lastShield=d.lastShield||0;},reset,tick,draw,skill,upgrades,hazards:()=>hazards,evolved};
 }

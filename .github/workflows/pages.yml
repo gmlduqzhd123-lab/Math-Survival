@@ -59,6 +59,10 @@ jobs:
           node tests/bgm-browser.cjs
           node tests/fullscreen.cjs
           node tests/save-resume.cjs
+          ENGINES=chromium node tests/controls-layout.cjs
+          ENGINES=chromium node tests/tutorial.cjs
+          ENGINES=chromium node tests/resume-safety.cjs
+          ENGINES=chromium node tests/audio-focus-browser.cjs
           node tests/home-exit.cjs
           node tests/ui-ux-browser.cjs
       - run: npm run build
@@ -74,8 +78,29 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+  mobile-webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - name: Touch, tutorial, resume and music on WebKit
+        env:
+          ENGINES: webkit
+        run: |
+          node scripts/serve.cjs > /tmp/math-followup-webkit.log 2>&1 &
+          node scripts/wait-ready.mjs
+          node tests/controls-layout.cjs
+          node tests/tutorial.cjs
+          node tests/resume-safety.cjs
+          node tests/audio-focus-browser.cjs
   deploy:
-    needs: verify
+    needs: [verify, mobile-webkit]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

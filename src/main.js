@@ -1,3 +1,5 @@
+import {createAudioFocus} from './audio-focus.js';
+import {createTutorial} from './tutorial.js';
 import {createSystem as createcore} from './core.js';
 import {createSystem as createentities} from './entities.js';
 import {createSystem as createcombat} from './combat.js';
@@ -369,6 +371,8 @@ Object.assign(systems, createcombat(runtime));
 Object.assign(systems, createmath(runtime));
 Object.assign(systems, createui(runtime));
 v2.mount();
+runtime.tutorial=createTutorial(runtime);runtime.tutorial.mount();
+runtime.audioFocus=createAudioFocus(runtime);runtime.audioFocus.mount();
 // Only trusted user gestures unlock sound. Later gestures also recover suspended audio.
 const unlockAudio=event=>{if(event.isTrusted&&!runtime.muted)runtime.initAudio();};
 document.addEventListener('pointerdown',unlockAudio,{passive:true});

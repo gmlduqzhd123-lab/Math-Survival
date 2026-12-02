@@ -42,7 +42,7 @@ const snapshot=p=>p.evaluate(()=>({level:__game.state.level,score:__game.state.s
   assert(after.score>=before.score&&after.score<before.score+200,'score restored');assert(after.hp<=before.hp&&after.hp>before.hp-30,'health restored');
   assert(after.time>=before.time&&after.time<=before.time+1,'time restored');
   assert.equal(await p.evaluate(()=>__game.v2.store.data.checkpoint.sessionId),before.session,'same learning session continues');
-  assert(await p.evaluate(()=>__game.state.quizActive&&__game.answerOrbs.length>0),'a fresh question is shown');
+  assert(await p.evaluate(()=>!__game.state.quizActive&&__game.state.lastQuiz>0),'answered question cooldown is preserved');
   await p.waitForTimeout(600);await p.screenshot({path:`${out}/${name}-resumed.png`});
   // Closing the tab keeps the latest progress too.
   await p.evaluate(()=>{__game.state.score=5555;});await p.reload();await p.waitForFunction(()=>window.__game);

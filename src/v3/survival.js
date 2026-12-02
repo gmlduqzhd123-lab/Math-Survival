@@ -1,10 +1,11 @@
-import {seeded} from '../math-engine.js';
+
 import {SpatialGrid,ObjectPool,mergeGems,waveFor,performanceTier,spawnRange} from './performance.js';
 import {MONSTERS,advanceMonster} from './monsters.js';
 export function createSurvival(r,settings){
- const grid=new SpatialGrid(128),enemies=new ObjectPool(240),shots=new ObjectPool(100);let bullets=[],pending=[],samples=[],lastWave=0,tier='normal',lastMerge=0,rng=Math.random;
+ const grid=new SpatialGrid(128),enemies=new ObjectPool(240),shots=new ObjectPool(100);let bullets=[],pending=[],samples=[],lastWave=0,tier='normal',lastMerge=0,rngState=null;
+ const rng=()=>{if(rngState===null)return Math.random();rngState=(Math.imul(rngState,1664525)+1013904223)>>>0;return rngState/4294967296;};
  const budget=()=>settings.low||tier==='low'?90:220;
- function reset(seed){rng=seed==null?Math.random:seeded(seed);enemies.clear();shots.clear();bullets=[];pending=[];samples=[];lastWave=0;lastMerge=0;tier='normal';}
+ function reset(seed){rngState=seed==null?null:Number(seed)>>>0;enemies.clear();shots.clear();bullets=[];pending=[];samples=[];lastWave=0;lastMerge=0;tier='normal';}
  function spawn(species,point,small=false){if(r.state.mode==='explore'||r.enemies.length>=budget())return null;const w=waveFor(r.state.time,r.state.difficulty),keys=Object.keys(MONSTERS);species??=keys[Math.floor(rng()*w.types)];const range=spawnRange(r.canvas.width,r.canvas.height),spec=MONSTERS[species],pos=point||r.randomPointAroundPlayer(range.near,range.far),elite=!small&&rng()<w.eliteChance,difficulty={easy:.7,normal:1,hard:1.25}[r.state.difficulty];const hp=spec.hp*w.health*(elite?2.1:small?.4:1);
  const e=enemies.take({...pos,species,name:spec.name,r:small?10:spec.r,hp,maxHp:hp,speed:spec.speed*difficulty*1.2*(small?1.2:1),damage:spec.damage*difficulty,elite,tiny:small,wobble:Math.random()*10,nextAction:r.gameNow()+1400});if(e)r.enemies.push(e);return e;
  }
@@ -25,6 +26,6 @@ export function createSurvival(r,settings){
  function frame(milliseconds){samples.push(milliseconds);if(samples.length>180)samples.shift();const next=performanceTier(samples,settings.low);if(next==='low'&&tier!=='low'){tier='low';r.showToast('화면 효과와 적 수를 자동으로 줄였습니다.');}}
  function draw(){const ctx=r.ctx;for(const shot of bullets){ctx.fillStyle=shot.frost?'#a6defa':'#ed9c9c';ctx.beginPath();ctx.arc(r.worldToScreenX(shot.x),r.worldToScreenY(shot.y),shot.r,0,Math.PI*2);ctx.fill();}}
  // Restored monsters rejoin the pool so kills release them as usual. Bosses never came from the pool.
- function load(d,list){lastWave=d.wave;tier=d.tier==='low'?'low':'normal';r.enemies=list.map(e=>e.boss?e:enemies.take(e)).filter(Boolean);}
- return {reset,spawn,move,killed,tick,draw,frame,load,grid,enemiesPool:enemies,shotPool:shots,get bullets(){return bullets;},get tier(){return tier;},get wave(){return lastWave;}};
+ function load(d,list){reset();rngState=d.rngState??null;pending=d.pending||[];lastMerge=d.lastMerge||0;lastWave=d.wave;tier=d.tier==='low'?'low':'normal';r.enemies=list.map(e=>e.boss?e:enemies.take(e)).filter(Boolean);grid.rebuild(r.enemies);}
+ return {save:()=>({wave:lastWave,tier,pending,lastMerge,rngState}),reset,spawn,move,killed,tick,draw,frame,load,grid,enemiesPool:enemies,shotPool:shots,get bullets(){return bullets;},get tier(){return tier;},get wave(){return lastWave;}};
 }

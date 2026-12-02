@@ -1,0 +1,4 @@
+#tutorialCoach{position:absolute;z-index:6;top:58px;left:8px;right:8px;display:flex;align-items:center;gap:6px;pointer-events:none;background:#fff7d9ed;color:#214e40;border:2px solid #e6bb65;border-radius:14px;padding:6px 10px;box-shadow:0 3px 8px #092f2522;font-size:15px;line-height:1.4}
+#tutorialCoach p{margin:0;flex:1;min-width:0;overflow-wrap:anywhere}#tutorialCoach button{pointer-events:auto;flex:0 0 auto;min-height:44px;padding:5px 8px;font-size:14px}
+#tutorialCoach[hidden]{display:none}#replayTutorial{margin:10px 0;min-height:44px}
+@media(orientation:landscape) and (max-height:550px){#tutorialCoach{top:6px;left:60px;right:60px;font-size:13px;padding:3px 6px}#tutorialCoach button{font-size:12px}}

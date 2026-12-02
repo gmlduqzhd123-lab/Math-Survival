@@ -119,3 +119,19 @@ body:not(.game-running) .keyHint,body.mobile-play .keyHint{display:none}
 
 /* Fullscreen and notched phones: keep controls clear of the camera cutout and home bar. */
 body.simple-play.mobile-play #wrap{padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+
+/* Use one bounded size and offset for both controls, including after rotation. */
+.controlSettings{display:grid;gap:8px;margin:14px 0;padding:12px;min-width:0;border:1px solid #b7cdb9;border-radius:14px}
+.controlSettings label{font-size:16px}.controlSettings select{max-width:100%;min-width:0;width:100%;font-size:16px}
+.controlSettings input[type=range]{width:100%;min-height:44px}.controlSettings button{min-height:44px}
+body.simple-play.mobile-play #touchControls{position:absolute;left:8px;right:8px;bottom:calc(8px + var(--control-lift,0px));height:var(--control-size,88px);grid-template-columns:var(--control-size,88px) minmax(0,1fr) var(--control-size,88px)}
+body.simple-play.mobile-play #joystickZone,body.simple-play.mobile-play #dashBtn{width:var(--control-size,88px);height:var(--control-size,88px)}
+body.simple-play.mobile-play #joystickStick{width:46%;height:46%;margin-left:-23%;margin-top:-23%}
+body.simple-play.mobile-play #toast{bottom:calc(20px + var(--control-size,88px) + var(--control-lift,0px))}
+body.simple-play[data-move-hand=right] #joystickZone{grid-column:3;grid-row:1;justify-self:end}
+body.simple-play[data-move-hand=right] #dashBtn{grid-column:1;grid-row:1;justify-self:start}
+
+@media(orientation:landscape) and (max-height:550px){
+ body.simple-play.mobile-play #touchControls{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + var(--control-lift,0px))}
+ body.simple-play.mobile-play.learning-visible #wrap{grid-template-rows:minmax(0,1fr) auto calc(24px + var(--control-size,60px) + var(--control-lift,0px))}
+}

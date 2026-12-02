@@ -17,7 +17,8 @@ function updateJoystick(clientX, clientY) {
       let dy = clientY - gameRuntime.joystickCenter.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
       if (dist > maxDist) { dx = (dx / dist) * maxDist; dy = (dy / dist) * maxDist; }
-      gameRuntime.joystickStick.style.transform = `translate(${dx}px, ${dy}px)`;
+      const visualRadius = Math.max(8, (gameRuntime.joystickZone.clientWidth - gameRuntime.joystickStick.offsetWidth) / 2 - 2);
+      gameRuntime.joystickStick.style.transform = `translate(${dx / maxDist * visualRadius}px, ${dy / maxDist * visualRadius}px)`;
       gameRuntime.joystickDelta = { x: dx / maxDist, y: dy / maxDist };
     }
 
@@ -44,7 +45,10 @@ function initAudio() {
       gameRuntime.masterGain.gain.value = gameRuntime.muted ? 0 : 1;
       gameRuntime.musicGain.gain.value = 0.08;
       gameRuntime.sfxGain.gain.value = 0.18;
-      gameRuntime.musicGain.connect(gameRuntime.masterGain);
+      gameRuntime.musicDuckGain=gameRuntime.audioCtx.createGain();
+      gameRuntime.musicGain.connect(gameRuntime.musicDuckGain);
+      gameRuntime.musicDuckGain.connect(gameRuntime.masterGain);
+      gameRuntime.audioFocus?.attach(gameRuntime.audioCtx,gameRuntime.musicDuckGain);
       gameRuntime.sfxGain.connect(gameRuntime.masterGain);
       gameRuntime.masterGain.connect(gameRuntime.audioCtx.destination);
       gameRuntime.audioReady = true;
@@ -196,7 +200,7 @@ function updateMissionUI() {
       gameRuntime.missionInfo.textContent = `🎯 미션: ${label} ${Math.floor(m.progress)}/${m.target}`;
     }
 
-function openLevelUpPanel() {
+function openLevelUpPanel(savedTitles) {
       gameRuntime.state.levelUpPending = true;
       gameRuntime.state.paused = true;
       gameRuntime.v2.clearInput();
@@ -218,7 +222,10 @@ function openLevelUpPanel() {
         statusEl.innerHTML = parts.join("");
       }
 
-      const options = gameRuntime.upgradeOptions();
+      const all=savedTitles?.length?gameRuntime.upgradeOptions(true):[];
+      const restored=savedTitles?.map(title=>all.find(o=>o.title===title)).filter(Boolean);
+      const options = restored?.length&&restored.length===savedTitles.length?restored:gameRuntime.upgradeOptions();
+      gameRuntime.state.upgradeTitles=options.map(o=>o.title);
       options.forEach(option => {
         const btn = document.createElement("button");
         btn.className = "upgradeBtn";

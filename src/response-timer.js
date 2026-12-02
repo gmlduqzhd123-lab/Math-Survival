@@ -11,6 +11,8 @@ export function createResponseTimer(now = () => performance.now()) {
     setActive,
     stop() { total = elapsed(); running = false; active = false; return total; },
     reset() { total = 0; running = false; active = false; },
+    save:()=>({elapsed:elapsed(),running}),
+    restore(data,value=true){total=Math.max(0,Number(data?.elapsed)||0);running=!!data?.running;active=value;started=now();},
     elapsed
   };
 }

@@ -13,7 +13,7 @@ import {generateProblem,equivalent} from './math-engine.js';
 import {CHARACTERS,WEAPONS,createCombatV2} from './combat-v2.js';
 import {summarize,downloadReview} from './learning.js';
 import {createStore} from './storage.js';
-import {createSaves,captureRun,applyRun,describe,slotFor} from './savegame.js';
+import {createSaves,captureRun,applyRun,describe,slotFor,canResume} from './savegame.js';
 import {createMastery} from './mastery.js';
 import {availableUnits,validateConfig} from './configuration.js';
 import {APP_VERSION,GENERATOR_VERSION} from './version.js';
@@ -268,14 +268,31 @@ export function createV2(r,curriculum){
  }
  function start(resume){playUI.close();popupResponse.reset();config=resume?structuredClone(resume.v2.config):configFromUI();student=resume?resume.v2.student:readStudentNo();recentTexts=[];answers=[];reviewTick=0;result=null;started=r.gameNow();sessionId=crypto.randomUUID();finished=false;lastHud=-Infinity;s.explanationPending=false;
   s.kills=0;s.mode=config.mode;s.character=config.character;s.winTime=config.mode==='explore'&&config.limit>0?config.limit:Infinity;combat.reset();s.newWeapons[config.weapon]=1;
-  const c=CHARACTERS[config.character];s.hp=s.maxHp=c.hp;r.player.speed=c.speed;s.attackPower=c.attack;s.fireRate=c.rate;if(config.character==='guardian')s.shield=2;r.v3.start(config);
-  $('explanation').textContent='';$('continueQuestion').hidden=true;$('answerAccess').replaceChildren();$('pauseBtn').textContent='☰';$('pauseBtn').setAttribute('aria-pressed','false');$('assistLabel').hidden=true;saveSettings();r.setMuted(r.muted);r.syncCanvasViewport();r.updateCamera();if(resume)restore(resume);else{saves.remove(slotFor(student));if(config.mode==='boss'){s.currentMapKey=r.mapSelect.value;r.spawnBoss();}}lastAutosave=r.gameNow();r.spawnQuiz();checkpoint();if(resume&&s.levelUpQueue>0&&config.mode!=='explore')r.openLevelUpPanel();
+  if(!resume){const c=CHARACTERS[config.character];s.hp=s.maxHp=c.hp;r.player.speed=c.speed;s.attackPower=c.attack;s.fireRate=c.rate;if(config.character==='guardian')s.shield=2;r.v3.start(config);}else{r.v3.ui.reset();r.v3.math.start(config);}
+  $('explanation').textContent='';$('continueQuestion').hidden=true;$('answerAccess').replaceChildren();$('pauseBtn').textContent='☰';$('pauseBtn').setAttribute('aria-pressed','false');$('assistLabel').hidden=true;saveSettings();r.setMuted(r.muted);r.syncCanvasViewport();r.updateCamera();
+  if(resume)restore(resume);else{saves.remove(slotFor(student));if(config.mode==='boss'){s.currentMapKey=r.mapSelect.value;r.spawnBoss();}r.spawnQuiz();}
+  lastAutosave=r.gameNow();checkpoint();saveRun();
  }
- // Saving keeps the run in this browser until it is continued or ends. The question on screen is replaced by a new one.
- function saveRun(){if(!s.running||finished)return false;return saves.put(slotFor(student),captureRun(r,{config,student,answers,sessionId,started,reviewTick,recentTexts}));}
- function restore(save){({answers,sessionId,started,reviewTick,recentTexts}=structuredClone(save.v2));applyRun(r,save);r.updateWeaponInfo();r.updateMissionUI();r.showToast('저장한 모험을 이어서 시작해요!');}
- function pendingSave(){const save=saves.get(slotFor(readStudentNo()));if(!save)return null;const cfg=save.v2?.config;if(!cfg||validateConfig(cfg,curriculum).length||!r.v3.progress.data.characters.includes(cfg.character)||!r.v3.progress.data.pets.includes(cfg.pet)||![...r.mapSelect.options].some(o=>o.value===cfg.map)){saves.remove(slotFor(readStudentNo()));return null;}return save;}
- function refreshContinue(){const box=$('continueBox');if(!box)return;const save=pendingSave();box.hidden=!save;if(!save)return;const d=describe(save),mode=$('mode').querySelector('option[value="'+save.v2.config.gameMode+'"]')?.textContent.split(' · ')[0]||'',charName=CHARACTERS[d.character]?.name||'',mapName=r.MAPS[d.map]?.name||'';$('continueInfo').textContent=[save.v2.student?save.v2.student+'번':'',d.grade,mode,charName,mapName,d.level,'체력 '+d.hp,d.time+' 진행',d.saved?d.saved+' 저장':''].filter(Boolean).join(' · ')+' · 새로 시작하면 저장한 모험은 지워져요.';}
+ function saveRun(){if(!s.running||finished||s.hp<=0)return false;try{if(!checkpoint())return false;return saves.put(slotFor(student),captureRun(r,{config,student,answers,sessionId,started,shown,reviewTick,recentTexts,response:popupResponse.save()}));}catch{return false;}}
+ function restore(save){
+  ({answers,sessionId,started,reviewTick,recentTexts}=structuredClone(save.v2));recentTexts??=[];applyRun(r,structuredClone(save));r.v3.math.ledger.ids=new Set(answers.map(a=>a.instanceId));
+  if(save.detailVersion===2){
+   const active=!!s.quizActive,popup=!!s.mathPopup,pending=!!s.explanationPending,hints={hintUsed:s.problem?.hintUsed,hintStep:s.problem?.hintStep};
+   if(active||popup){present(s.problem);Object.assign(s.problem,hints);r.questionText.textContent=s.problem.text;r.questionBox.style.display=active?'block':'none';}
+   s.quizActive=active;s.explanationPending=pending;shown=save.v2.shown;popupResponse.restore(save.v2.response,!document.hidden&&windowActive);
+   $('explanation').textContent=save.learning.explanation;$('explanation').dataset.result=save.learning.result;
+   if(popup){$('popupExplain').textContent=save.learning.popupExplain;if(pending)r.v3.math.afterAnswer();}
+   if(!active)$('answerAccess').replaceChildren();
+   if(pending&&!popup){s.paused=true;$('continueQuestion').hidden=false;$('continueQuestion').focus();}
+  }else r.spawnQuiz();
+  if(s.levelUpQueue>0&&!s.mathPopup&&config.mode!=='explore')r.openLevelUpPanel(s.upgradeTitles);
+  playUI.sync();r.syncCanvasViewport();r.updateCamera();reposition();r.updateWeaponInfo();r.updateMissionUI();r.showToast('저장한 모험을 이어서 시작해요!');
+ }
+ function pendingSave(){const save=saves.get(slotFor(readStudentNo()));if(!save)return null;const cfg=save.v2?.config;
+  if(!cfg||validateConfig(cfg,curriculum).length||!r.v3.progress.data.characters.includes(cfg.character)||!r.v3.progress.data.pets.includes(cfg.pet)||!r.MAPS[save.state.currentMapKey]||!WEAPON_CATALOG[cfg.weapon]||save.items.some(item=>!Object.hasOwn(r.itemTypes,item.type))||!canResume(save,store.data,r.v3.progress.data))return null;
+  return save;
+ }
+ function refreshContinue(){const box=$('continueBox');if(!box)return;const save=pendingSave();box.hidden=!save;if(!save)return;const d=describe(save),mode=$('mode').querySelector('option[value="'+save.v2.config.gameMode+'"]')?.textContent.split(' · ')[0]||'',charName=CHARACTERS[d.character]?.name||'',mapName=r.MAPS[d.map]?.name||'';$('continueInfo').textContent=[save.v2.student?save.v2.student+'번':'',d.grade,mode,charName,mapName,d.level,'체력 '+d.hp,d.time+' 진행',d.saved?d.saved+' 저장':''].filter(Boolean).join(' · ')+' · 5초마다 자동 저장 · 새로 시작하면 이 모험을 바꿔요.';}
  // Leave for the main menu but keep the run to continue later. The learning record so far is kept as well.
  function suspend(){cancelSpeech();if(!s.running||finished)return false;const ok=saveRun();playUI.close();r.v3.math.hide();r.v3.content.closeShop();clearInput();finished=true;$('answerAccess').replaceChildren();$('continueQuestion').hidden=true;$('bossHUD').hidden=true;if(answers.length)store.save(snapshot('interrupted','저장하고 나가기'),mastery.units);else store.discardCheckpoint();history();return ok;}
  function makeProblem(){let units=availableUnits(config,curriculum);if(Array.isArray(config.mixedUnits)&&config.mixedUnits.length>=2){const pool=curriculum.grades.flatMap(g=>g.units).filter(u=>config.mixedUnits.includes(u.id));if(pool.length)units=pool;}const u=units[Math.floor(Math.random()*units.length)];reviewTick++;const rev=reviewTick%3===0?mastery.due(u.id):null;const level=rev?rev.level:mastery.level(u.id,config.level,config.auto,u.supportedLevels);let p;
@@ -292,7 +309,7 @@ export function createV2(r,curriculum){
  function record(orb){cancelSpeech();const problem=s.problem,now=r.gameNow();if(answers.some(a=>a.instanceId===problem.instanceId))return false;if(!r.v3.math.award(problem,!!orb.correct))return false;vibrate(orb.correct?[18]:[35,30,35]);const popupMs=popupResponse.stop();const chosenIdx=problem.options.indexOf(String(orb.value));const mis=!orb.correct&&chosenIdx>=0?problem.optionMisconceptions?.[chosenIdx]||null:null;const row={...problem,problem:structuredClone(problem),selected:String(orb.value),misconception:mis,correct:!!orb.correct,elapsed:Math.round((now-started)/1000),responseMs:Math.round(s.mathPopup?popupMs:now-shown),hintUsed:!!problem.hintUsed||now<s.hintUntil,date:new Date().toISOString()};answers.push(row);const u=availableUnits({...config,unit:row.unit},curriculum)[0];mastery.record(row,config.auto,u.supportedLevels);
   $('answerAccess').replaceChildren();$('explanation').dataset.result=orb.correct?'correct':'wrong';$('explanation').textContent=(orb.correct?'✅ 정답! '+problem.text+' → '+problem.answer+'. ':'💡 문제: '+problem.text+' · 내 답 '+orb.value+' → 정답 '+problem.answer+'. ')+problem.explanationSteps.join(' ');s.lastQuiz=now;
  }
- function orbPositions(){const top=r.viewport.top||0,viewHeight=Math.max(80,r.canvas.height-top-(document.body.classList.contains('mobile-play')?$('touchControls').offsetHeight+20:0));const radius=Math.min(38,viewHeight/5),padY=radius+4,padX=Math.max(radius+4,46),rows=viewHeight<150?2:3,points=[],canvasBox=game.getBoundingClientRect(),label=r.areaLabelBox||{y:r.canvas.width<600?68:12,w:268},labelY=label.y;
+ function orbPositions(){const top=r.viewport.top||0,viewHeight=Math.max(80,r.canvas.height-top-(document.body.classList.contains('mobile-play')?$('touchControls').offsetHeight+20+Number.parseFloat(getComputedStyle($('playfield')).getPropertyValue('--control-lift')||0):0));const radius=Math.min(38,viewHeight/5),padY=radius+4,padX=Math.max(radius+4,46),rows=viewHeight<150?2:3,points=[],canvasBox=game.getBoundingClientRect(),label=r.areaLabelBox||{y:r.canvas.width<600?68:12,w:268},labelY=label.y;
   // Orbs over a rock or pond are a last resort (covered 3), since they could not be reached.
   // Keep orbs clear of the map button, the area name label and (on touch screens) the minimap, which is drawn over them, and the thumb zones above the joystick and dash button.
   const keepClear=[$('mapToggle').getBoundingClientRect(),{left:canvasBox.left,right:canvasBox.left+label.w+12,top:canvasBox.top+labelY-4,bottom:canvasBox.top+labelY+38}];const mobile=document.body.classList.contains('mobile-play');if(mobile)for(const id of ['joystickZone','dashBtn']){const b=$(id).getBoundingClientRect();if(b.width)keepClear.push({left:b.left-24,right:b.right+24,top:b.top-70,bottom:b.bottom});}const m=mobile&&r.miniMapRect(),miniBox=m&&{left:canvasBox.left+m.x,right:canvasBox.left+m.x+m.w,top:canvasBox.top+m.y,bottom:canvasBox.top+m.y+m.h};
@@ -300,7 +317,7 @@ export function createV2(r,curriculum){
  function reposition(){if(!s.quizActive)return;const points=orbPositions();r.answerOrbs.forEach((o,i)=>Object.assign(o,points[i]));}
  function snapshot(outcome,reason){return {...summarize(s,answers,config),...(student?{studentNo:student}:{}),sessionId,appVersion:APP_VERSION,curriculumVersion:curriculum.curriculumVersion,generatorVersion:GENERATOR_VERSION,outcome,resultReason:reason,actualLevels:Object.fromEntries([...new Set(answers.map(x=>x.unit))].map(id=>[id,[...new Set(answers.filter(x=>x.unit===id).map(x=>x.level))]]))};}
  function checkpoint(){return store.checkpoint(snapshot('checkpoint','응답마다 저장'),mastery.units);}
- function tick(dt,now){r.v3.tick(dt,now);if(now-lastAutosave>15000){lastAutosave=now;saveRun();}combat.tick(now);if(s.quizActive&&now<s.hintUntil)s.problem.hintUsed=true;
+ function tick(dt,now){r.v3.tick(dt,now);if(now-lastAutosave>5000){lastAutosave=now;queueMicrotask(saveRun);}combat.tick(now);if(s.quizActive&&now<s.hintUntil)s.problem.hintUsed=true;
   if(config.mode==='boss'&&!r.enemies.some(e=>e.boss)){if(s.bossKills>=3){const crown=r.items.find(i=>i.type==='bossTreasure');if(!crown||now-crown.born>10000){r.endGame(true);return;}}else{const order=['forest','desert','library','ocean','clockwork','sky'],key=order[(order.indexOf(r.mapSelect.value)+s.bossKills)%order.length];s.currentMapKey=key;s.map=r.MAPS[key];s.worldW=s.map.worldW;s.worldH=s.map.worldH;r.makeDecorations();r.spawnBoss();}}
   if(now-lastHud<200)return;lastHud=now;playUI.sync();$('skillBtn').disabled=now<s.skillReady;$('skillBtn').textContent=now<s.skillReady?'스킬 '+Math.ceil((s.skillReady-now)/1000)+'초':'특수 스킬 E';$('playSound').textContent=r.muted?'🔇 소리':'🔊 소리';
   const boss=r.enemies.find(e=>e.boss),el=$('bossHUD');el.hidden=!boss;if(boss){const shieldTag=boss.mathShield>0?(r.canvas.width<420?' · 🛡️×'+boss.mathShield:' · 🛡️×'+boss.mathShield+' (정답으로 해제)'):'';el.textContent=boss.name+' · P'+(boss.phase||1)+'/3 · '+Math.max(0,Math.ceil(boss.hp))+' / '+Math.ceil(boss.maxHp)+shieldTag;el.dataset.shielded=boss.mathShield>0?'1':'0';el.style.setProperty('--boss-health',(Math.max(0,boss.hp)/boss.maxHp*100)+'%');}else delete el.dataset.shielded;
@@ -331,6 +348,6 @@ export function createV2(r,curriculum){
   }
  }
  function interrupt(){cancelSpeech();playUI.close();r.v3.math.hide();if(answers.length)finish(false,false,'interrupted');else{finished=true;saves.remove(slotFor(student));r.v3.finish('interrupted');clearInput();store.discardCheckpoint();}}
- function afterAnswer(){playUI.sync();r.v3.modes.answer();checkpoint();if(r.v3.math.afterAnswer())return;if(s.hp<=0){r.endGame(false);return;}if(config.mode==='explore'){s.explanationPending=true;s.paused=true;clearInput();$('continueQuestion').hidden=false;$('continueQuestion').focus();}}
+ function afterAnswer(){queueMicrotask(saveRun);playUI.sync();r.v3.modes.answer();checkpoint();if(r.v3.math.afterAnswer())return;if(s.hp<=0){r.endGame(false);return;}if(config.mode==='explore'){s.explanationPending=true;s.paused=true;clearInput();$('continueQuestion').hidden=false;$('continueQuestion').focus();}}
  return {settings,playUI,mount,start,validate,saveRun,suspend,pendingSave,refreshContinue,persistSound:saveSettings,vibrate,setInput(x){input=x;},clearInput,makeProblem,present,record,orbPositions,reposition,tick,draw,pause,finish,interrupt,afterAnswer,syncCharacterChips:()=>syncCharacterChips(),upgrades:()=>[...r.v3.weapons.filterLegacy(combat.upgrades().map(o=>({...o,slot:Object.keys(WEAPONS).find(id=>o.title.startsWith(WEAPONS[id].name))}))),...r.v3.weapons.upgrades()],isCorrect:equivalent,combat,get quizInterval(){return 30000;},get config(){return config;},get answers(){return answers;},get result(){return result;},get store(){return store;},get mastery(){return mastery;}};
 }

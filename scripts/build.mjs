@@ -14,7 +14,7 @@ for(const dir of ['src','data','icons'])fs.cpSync(path.join(root,dir),path.join(
 for(const file of ['manifest.webmanifest','sw.js','ys-install.js','ys-qr.js','qr.svg','og-image.jpg'])fs.copyFileSync(path.join(root,file),path.join(dist,file));
 // Every module in one release has the same content-derived URL version.
 // This prevents older browser/SW cached imports from mixing with the new entry point.
-const cssBundleOrder=['sprites.css','original.css','v2.css','layout.css','typography.css','tokens.css','play-ui.css','cozy-ui.css','home.css'];
+const cssBundleOrder=['sprites.css','original.css','v2.css','layout.css','typography.css','tokens.css','play-ui.css','cozy-ui.css','home.css','tutorial.css'];
 const rawFiles=fs.readdirSync(path.join(dist,'src'),{recursive:true}).map(f=>f.split(path.sep).join('/')).filter(f=>/\.(js|css)$/.test(f)).sort();
 for(const file of ['index.html','sw.js','ys-install.js','ys-qr.js',...rawFiles.map(f=>'src/'+f)]){
  const target=path.join(dist,file);fs.writeFileSync(target,fs.readFileSync(target,'utf8').replace(/\r\n/g,'\n'));

@@ -115,6 +115,7 @@ function resetGame(resume) {
       gameRuntime.state.petLevel = 1;
       gameRuntime.state.lastPetShot = 0;
       gameRuntime.state.levelUpPending = false;
+      gameRuntime.state.upgradeTitles = [];
       gameRuntime.state.levelUpQueue = 0;
       gameRuntime.state.hitFlashUntil = 0;
 
@@ -187,6 +188,7 @@ function resetGame(resume) {
       gameRuntime.spawnItem(gameRuntime.player.x + 260, gameRuntime.player.y, "chest");
       gameRuntime.showToast(`${gameRuntime.state.map.name} 입장! 큰 맵을 돌아다니며 살아남으세요.`);
       gameRuntime.v2.start(resume);
+      if(!resume)gameRuntime.tutorial?.start();else gameRuntime.tutorial?.stop(false);
     }
 
 function update(dt, now) {
@@ -548,6 +550,8 @@ function loop(now) {
         if (gameRuntime.state.running && !gameRuntime.state.paused) { gameRuntime.clock += 1000/60; gameRuntime.update(1000/60, gameRuntime.gameNow()); }
         gameRuntime.accumulator -= 1000/60;
       }
+      gameRuntime.tutorial?.tick();
+      gameRuntime.audioFocus?.update();
       gameRuntime.draw(); requestAnimationFrame(gameRuntime.loop);
     }
 
