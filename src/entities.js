@@ -709,16 +709,25 @@ function draw() {
 
         gameRuntime.ctx.fillStyle = "#082f49";
         const labelKey=`${orb.value}:${orb.r}:${gameRuntime.v2.settings.font}`;
-        if(orb.labelKey!==labelKey){
+        if(orb.labelKey!==labelKey || !Number.isFinite(orb.labelWidth)){
           let size=Math.max(16,Math.min(24*gameRuntime.v2.settings.font,orb.r*.85));
           gameRuntime.ctx.font=`650 ${size}px Pretendard Variable, Malgun Gothic, sans-serif`;
           while(size>16&&gameRuntime.ctx.measureText(orb.value).width>orb.r*1.8){size=Math.max(16,size-1);gameRuntime.ctx.font=`650 ${size}px Pretendard Variable, Malgun Gothic, sans-serif`;}
           orb.labelSize=size;orb.labelKey=labelKey;
+          orb.labelWidth=gameRuntime.ctx.measureText(orb.value).width;
         }
         gameRuntime.ctx.font = `650 ${orb.labelSize}px Pretendard Variable, Malgun Gothic, sans-serif`;
         gameRuntime.ctx.textAlign = "center";
         gameRuntime.ctx.textBaseline = "middle";
-        gameRuntime.ctx.fillText(orb.value, sx, sy);
+        const {width, height} = gameRuntime.canvas;
+        if (sx + drawR > 0 && sx - drawR < width && sy + drawR > 0 && sy - drawR < height) {
+          // A moving camera can leave part of the orb outside the visible field.
+          const marginX = Math.min(width / 2, orb.labelWidth / 2 + 2);
+          const marginY = Math.min(height / 2, orb.labelSize / 2 + 2);
+          const labelX = gameRuntime.clamp(sx, marginX, width - marginX);
+          const labelY = gameRuntime.clamp(sy, marginY, height - marginY);
+          gameRuntime.ctx.fillText(orb.value, labelX, labelY, Math.max(1, width - 4));
+        }
 
         if (hint) {
           gameRuntime.ctx.font = "900 13px Pretendard Variable, Malgun Gothic, sans-serif";

@@ -30,7 +30,49 @@ await check('브라우저 저장 차단 / 결과 내보내기 유지',async()=>{
 await check('실제 동형 복습·다른 피연산자·선택지 재배열·두 성공 reload 해소',async()=>{const cx=await browser.newContext(),p=await cx.newPage();await ready(p);await p.selectOption('#mode','explore');await p.selectOption('#grade','2');await p.selectOption('#domain','number');await p.selectOption('#unit','g2-add');await p.fill('#target','30');await p.click('#startBtn');const original=await p.evaluate(()=>__game.state.problem);let index=await p.evaluate(()=>__game.answerOrbs.findIndex(x=>!x.correct));await p.locator('#answerAccess button').nth(index).click();await p.click('#continueQuestion');let successes=0;for(let i=0;i<15&&successes<2;i++){const problem=await p.evaluate(()=>__game.state.problem);if(problem.review){assert.notEqual(problem.operands.join(':'),original.operands.join(':'));const priorIndex=await p.evaluate(key=>__game.v2.mastery.units['g2-add'].reviews[key].lastAnswerIndex,original.conceptId);assert.notEqual(problem.options.indexOf(problem.answer),priorIndex);}await p.evaluate(()=>{__game.items=[];__game.state.hintUntil=0;__game.state.problem.hintUsed=false;});index=await p.evaluate(()=>__game.answerOrbs.findIndex(x=>x.correct));await p.locator('#answerAccess button').nth(index).click();const row=await p.evaluate(()=>__game.v2.answers.at(-1));if(row.review&&row.reviewKey===original.conceptId&&row.correct&&!row.hintUsed)successes++;await p.evaluate(()=>{for(const rev of Object.values(__game.v2.mastery.units['g2-add'].reviews))rev.nextDue=0;});await p.click('#continueQuestion');}assert.equal(successes,2);if(!await p.locator('#playMenu').isVisible())await p.keyboard.press('Escape');await p.click('#mainMenuBtn');await ready(p);assert(await p.evaluate(key=>__game.v2.mastery.units['g2-add'].reviews[key].resolved,original.conceptId));await p.click('#startBtn');for(let i=0;i<12;i++)assert(!(await p.evaluate(()=>__game.v2.makeProblem())).review);await cx.close();});
 await check('v1 정상/손상 행 실제 브라우저 이관·130회 보존 UI·백업 누락 없음',async()=>{const cx=await browser.newContext({acceptDownloads:true});await cx.addInitScript(()=>{const row={schemaVersion:1,date:new Date().toISOString(),config:{grade:2},answers:[{id:'x',unit:'g2-add',level:2,text:'1+2',answer:'3',selected:'3',correct:true}],accuracy:100};localStorage.setItem('math-survival-2.records.v1',JSON.stringify([...Array.from({length:130},()=>row),null]));});const p=await cx.newPage();await ready(p);assert.equal(await p.evaluate(()=>__game.v2.store.data.records.length),130);assert.equal(await p.evaluate(()=>__game.v2.store.data.quarantine.length),1);assert(await p.evaluate(()=>localStorage.getItem('math-survival-2.records.v1')===localStorage.getItem('math-survival-2.records.v1.backup')));await p.locator('#recordManager summary').click();assert.equal(await p.locator('#historyList input').count(),10);await p.click('#moreHistory');assert.equal(await p.locator('#historyList input').count(),20);const ev=p.waitForEvent('download');await p.click('#backupAll');const d=await ev,file=path.join(out,'legacy-130-backup.json');await d.saveAs(file);assert.equal(JSON.parse(fs.readFileSync(file)).records.length,130);await cx.close();});
 await check('localStorage 접근 자체 차단·게임과 결과 다운로드 사용 가능',async()=>{const cx=await browser.newContext({acceptDownloads:true});await cx.addInitScript(()=>Object.defineProperty(window,'localStorage',{get(){throw new DOMException('Access blocked','SecurityError');}}));const p=await cx.newPage();await ready(p);await p.selectOption('#mode','explore');await p.fill('#target','1');await p.click('#startBtn');await p.evaluate(()=>__game.resolveAnswer(__game.answerOrbs.find(o=>!o.correct)));await p.click('#continueQuestion');assert((await p.locator('#learningReport').textContent()).includes('저장 실패'));const ev=p.waitForEvent('download');await p.click('#exportCSV');await (await ev).saveAs(path.join(out,'blocked-access-result.csv'));assert(fs.readFileSync(path.join(out,'blocked-access-result.csv'),'utf8').includes('해설'));await cx.close();});
-await check('Canvas 긴 분수 글자 16px 이상·가로 경계 잘림 없음',async()=>{const samples=[];for(const [width,height]of [[320,568],[390,844],[844,390],[1440,900]]){const cx=await browser.newContext({viewport:{width,height},deviceScaleFactor:2}),p=await cx.newPage();await ready(p);await p.click('#startBtn');const labels=await p.evaluate(()=>{const r=__game,values=['133/130','137/260','123/256','17/260'];r.answerOrbs.forEach((o,i)=>o.value=values[i]);const original=r.ctx.fillText,drawn=[];r.ctx.fillText=function(value,x,y,...rest){if(values.includes(value))drawn.push({value,x,y,font:parseFloat(this.font),width:this.measureText(value).width});return original.call(this,value,x,y,...rest);};r.draw();r.ctx.fillText=original;return {drawn,canvasWidth:r.canvas.width};});assert.equal(labels.drawn.length,4);for(const label of labels.drawn){assert(label.font>=16);assert(label.x-label.width/2>=-1&&label.x+label.width/2<=labels.canvasWidth+1);}samples.push({width,height,...labels});await cx.close();}return samples;});
+await check('Canvas 긴 분수 글자 16px 이상·가로 경계 잘림 없음',async()=>{
+ const samples=[];
+ for(const [width,height] of [[320,568],[390,844],[844,390],[1440,900]]){
+  const cx=await browser.newContext({viewport:{width,height},deviceScaleFactor:2});
+  const p=await cx.newPage();
+  try {
+   await ready(p);
+   await p.click('#startBtn');
+   const labels=await p.evaluate(()=>{
+    const r=__game,ctx=r.ctx,values=['133/130','137/260','123/256','17/260'];
+    r.answerOrbs.forEach((orb,index)=>orb.value=values[index]);
+    const original=ctx.fillText;
+    let drawn=[];
+    ctx.fillText=function(value,x,y,...rest){
+     if(values.includes(value))drawn.push({value,x,y,font:Number(this.font.match(/(\d+(?:\.\d+)?)px/)?.[1]),width:this.measureText(value).width});
+     return original.call(this,value,x,y,...rest);
+    };
+    try {
+     r.draw();
+     const spawn=drawn;
+     // Place two orbs at the visible edges to reproduce partial clipping as the camera moves.
+     r.answerOrbs.slice(0,2).forEach((orb,index)=>{
+      orb.x=r.state.cameraX+(index===0?6:r.canvas.width-6);
+      orb.y=r.state.cameraY+r.canvas.height/2;
+     });
+     drawn=[];
+     r.draw();
+     return {spawn,edges:drawn,canvasWidth:r.canvas.width};
+    } finally { ctx.fillText=original; }
+   });
+   for(const placement of ['spawn','edges']){
+    assert.equal(labels[placement].length,4,placement+' answer labels on '+width+'x'+height);
+    for(const label of labels[placement]){
+     assert(label.font>=16,'fraction font size: '+JSON.stringify(label));
+     assert(label.x-label.width/2>=-1&&label.x+label.width/2<=labels.canvasWidth+1,
+      placement+' label clipped on '+width+'x'+height+': '+JSON.stringify(label));
+    }
+   }
+   samples.push({width,height,...labels});
+  } finally { await cx.close(); }
+ }
+ return samples;
+});
 await check('콘솔 런타임 오류 없음',()=>assert.deepEqual(errors,[]));
 await browser.close();fs.writeFileSync(path.join(out,'browser-report.json'),JSON.stringify({date:new Date().toISOString(),environment:'Windows Edge headless / Playwright emulated touch',results,errors},null,2));if(results.some(x=>!x.pass))process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;});
