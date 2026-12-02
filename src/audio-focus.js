@@ -9,9 +9,12 @@ export function createAudioFocus(r){
  function update(){
   if(!context||context.state==='closed'||!node)return;
   const next=focusMusic(r.state,r.clock,r.v2.answers.length>0,enabled)?.38:1;
-  if(target===next)return;target=next;const now=context.currentTime,gain=node.gain;
-  if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(now);
-  else{gain.cancelScheduledValues(now);gain.setValueAtTime(gain.value,now);}
+  if(target===next)return;
+  target=next;
+  const now=context.currentTime,gain=node.gain,current=gain.value;
+  gain.cancelScheduledValues(now);
+  // Start from the current level. A ramp otherwise starts at the last scheduled event.
+  gain.setValueAtTime(current,now);
   gain.linearRampToValueAtTime(next,now+(next<1?.35:.8));
  }
  function setEnabled(value){enabled=!!value;for(const input of controls)input.checked=enabled;try{localStorage.setItem(KEY,enabled?'on':'off');}catch{}update();}

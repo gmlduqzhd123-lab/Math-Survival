@@ -3,6 +3,8 @@ import {bossSchedule} from './v3/performance.js';
 import {renderDpr} from './render-budget.js';
 export const ORB_HOLD_MS = 600;
 export const DASH_STEPS = 4, DASH_TRAIL_MS = 220;
+// The four directions use the same order as the character's walking animation.
+const FACING_DIRECTIONS = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 // Walking pace multiplier on top of each character's speed (1.5× the original pace). Saved runs keep
 // their stored character speed, so they speed up too. Dash distance grows with it.
 export const MOVE_SCALE = 1.5, DASH_DISTANCE = 120;
@@ -155,6 +157,7 @@ function resetGame(resume) {
 
       gameRuntime.player.x = gameRuntime.state.worldW / 2;
       gameRuntime.player.y = gameRuntime.state.worldH / 2;
+      gameRuntime.player.facing = 0;
       gameRuntime.player.invincible = 0;
       gameRuntime.player.dashCooldown = 0;
       gameRuntime.player.dashSteps = 0;
@@ -250,8 +253,11 @@ function update(dt, now) {
       if ((gameRuntime.keys[" "] || gameRuntime.state.dashRequested) && gameRuntime.player.dashCooldown <= 0) {
         // Glide over a few frames instead of jumping 92px at once: a one-frame jump snapped the
         // whole map under the camera, which read as the screen flashing. Afterimages show the dash.
-        gameRuntime.player.dashX = (mx / mag) * DASH_DISTANCE / DASH_STEPS;
-        gameRuntime.player.dashY = (my / mag) * DASH_DISTANCE / DASH_STEPS;
+        const [dx, dy] = mx || my
+          ? [mx / mag, my / mag]
+          : FACING_DIRECTIONS[gameRuntime.player.facing] ?? FACING_DIRECTIONS[0];
+        gameRuntime.player.dashX = dx * DASH_DISTANCE / DASH_STEPS;
+        gameRuntime.player.dashY = dy * DASH_DISTANCE / DASH_STEPS;
         gameRuntime.player.dashSteps = DASH_STEPS;
         gameRuntime.player.dashUntil = now + 620;
         gameRuntime.player.invincible = 620;

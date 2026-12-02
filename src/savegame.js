@@ -68,7 +68,7 @@ export function createSaves(storage){
 export function captureRun(r,v2State){
  const state=Object.fromEntries(Object.entries(r.state).filter(([key])=>!TRANSIENT.includes(key)));
  return structuredClone({version:SAVE_VERSION,detailVersion:2,savedAt:new Date().toISOString(),clock:r.clock,state,
-  player:{x:r.player.x,y:r.player.y,speed:r.player.speed,invincible:r.player.invincible,dashCooldown:r.player.dashCooldown},
+  player:{x:r.player.x,y:r.player.y,facing:r.player.facing,speed:r.player.speed,invincible:r.player.invincible,dashCooldown:r.player.dashCooldown},
   enemies:r.enemies.filter(e=>e.hp>0),items:r.items.filter(e=>!e.collected),expDrops:r.expDrops.filter(e=>!e.collected),portals:r.portals,
   answerOrbs:r.answerOrbs.map(({labelCanvas,...orb})=>orb),combat:r.v2.combat.save(),
   learning:{explanation:document.getElementById('explanation').textContent,popupExplain:document.getElementById('popupExplain').textContent,result:document.getElementById('explanation').dataset.result||''},
@@ -78,7 +78,8 @@ export function captureRun(r,v2State){
 export function applyRun(r,save){
  r.clock=save.clock;Object.assign(r.state,save.state);
  r.state.map=r.MAPS[r.state.currentMapKey];r.state.worldW=r.state.map.worldW;r.state.worldH=r.state.map.worldH;
- Object.assign(r.player,save.player,{dashSteps:0,dashUntil:0,dashTrail:[],invincible:Math.max(1500,save.player.invincible||0)});
+ const facing = Number.isInteger(save.player.facing) && save.player.facing >= 0 && save.player.facing <= 3 ? save.player.facing : 0;
+ Object.assign(r.player,save.player,{facing,dashSteps:0,dashUntil:0,dashTrail:[],invincible:Math.max(1500,save.player.invincible||0)});
  r.projectiles=[];r.particles=[];r.answerOrbs=[];r.floatingTexts=[];
  r.items=save.items;r.expDrops=save.expDrops;r.v3.load(save.v3,save.enemies);r.v2.combat.load(save.combat||{});
  r.answerOrbs=save.answerOrbs||[];r.accumulator=0;r.last=performance.now();r.v2.clearInput();
