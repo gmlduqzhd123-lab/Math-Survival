@@ -69,10 +69,18 @@ export function installInput(r) {
     if (pointer !== null && zone.hasPointerCapture?.(pointer)) zone.releasePointerCapture(pointer);
     pointer = null; r.stopJoystick();
   }
-  function clear() {
+  function clearPointerControls() {
     releaseJoystick();
-    if(dashPointer!==null&&r.dashBtn.hasPointerCapture?.(dashPointer))r.dashBtn.releasePointerCapture(dashPointer);
-    dashPointer=null;r.stopDash(); r.state.dashRequested = false;
+    if (dashPointer === null) return;
+    const capturedDash = dashPointer;
+    dashPointer = null;
+    if (r.dashBtn.hasPointerCapture?.(capturedDash)) r.dashBtn.releasePointerCapture(capturedDash);
+    r.stopDash();
+    r.state.dashRequested = false;
+  }
+  function clear() {
+    clearPointerControls();
+    r.state.dashRequested = false;
     for (const key of Object.keys(r.keys)) r.keys[key] = false;
   }
   zone.addEventListener('pointerdown', e => {
@@ -120,5 +128,5 @@ export function installInput(r) {
   });
   window.addEventListener('keyup', e=> {if(e.key==='Enter')choiceEnterHeld=false;r.keys[e.key.toLowerCase()]=false;r.keys[e.key]=false;});
   window.addEventListener('blur',()=>{choiceEnterHeld=false;clear();if(r.state.running&&!r.state.paused)r.v2.pause();});
-  return {clear};
+  return {clear,clearPointerControls};
 }

@@ -435,6 +435,17 @@ v2.setInput(input);
     makeDecorations();
     updateCamera();
     requestAnimationFrame(loop);
-    let resizeRaf=0;new ResizeObserver(()=>{if(resizeRaf)return;resizeRaf=requestAnimationFrame(()=>{resizeRaf=0;if(syncCanvasViewport()){updateCamera();v2.reposition();input.clear();}});}).observe(surface.parentElement);
+    let resizeRaf = 0;
+    new ResizeObserver(() => {
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        if (!syncCanvasViewport()) return;
+        updateCamera();
+        v2.reposition();
+        // Question and font changes move the touch controls without a keyboard key being released.
+        input.clearPointerControls();
+      });
+    }).observe(surface.parentElement);
     return runtime;
 }

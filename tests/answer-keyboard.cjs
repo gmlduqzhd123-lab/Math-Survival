@@ -1,5 +1,23 @@
 const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
 const url=process.env.GAME_URL||'http://127.0.0.1:4173/Math-Survival/';
+
+async function checkHeldMovementThroughLayout(page) {
+ const pane=page.locator('#canvasPane');
+ const width=await page.evaluate(()=>__game.canvas.width);
+ await page.keyboard.down('ArrowRight');
+ try {
+  // Resize the field inside the page, as happens when the answer and its explanation change.
+  await pane.evaluate((element,newWidth)=>{element.style.width=newWidth+'px';},width-40);
+  await page.waitForFunction(before=>__game.canvas.width<before-30,width);
+  assert(await page.evaluate(()=>__game.keys.ArrowRight),'a layout change released the held movement key');
+  const x=await page.evaluate(()=>__game.player.x);
+  await page.waitForFunction(before=>__game.player.x>before,x);
+ } finally {
+  await page.keyboard.up('ArrowRight');
+  await pane.evaluate(element=>element.style.removeProperty('width'));
+ }
+}
+
 (async()=>{
  const results=[];fs.mkdirSync('test-results/answer-keyboard',{recursive:true});
  for(const engine of process.env.ENGINES?process.env.ENGINES.split(','):process.env.CI?['chromium']:['chromium','webkit']){
@@ -30,7 +48,10 @@ const url=process.env.GAME_URL||'http://127.0.0.1:4173/Math-Survival/';
     await p.keyboard.down('Enter');assert.equal(await p.evaluate(()=>__game.v2.answers.length),1);assert(await p.evaluate(()=>!__game.state.quizActive),'held Enter answered or advanced twice');await p.keyboard.up('Enter');
     if(mode==='explore'||mode==='popup'){
      const next=mode==='popup'?'#popupContinue':'#continueQuestion';await p.locator(next).evaluate(e=>{if(document.activeElement!==e)throw Error('explanation continue focus');});await p.keyboard.press('Enter');
-     if(mode==='popup')assert(await p.evaluate(()=>!__game.state.mathPopup&&!__game.state.paused));
+     if(mode==='popup'){
+      assert(await p.evaluate(()=>!__game.state.mathPopup&&!__game.state.paused));
+      if(width>=1000)await checkHeldMovementThroughLayout(p);
+     }
      else {
       await buttons.first().evaluate(e=>{if(document.activeElement!==e)throw Error('next answer focus');});
       const wrong=await p.evaluate(()=>__game.state.problem.options.findIndex(value=>!__game.v2.isCorrect(value,__game.state.problem.answer)));for(let i=0;i<wrong;i++)await p.keyboard.press('ArrowRight');await p.keyboard.press('Enter');assert.equal(await p.evaluate(()=>__game.v2.answers.length),2);assert.equal(await p.evaluate(()=>__game.state.correct),1);assert(await p.locator('#explanation').isVisible());
