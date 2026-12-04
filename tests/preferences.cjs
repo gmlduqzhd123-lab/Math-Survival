@@ -6,6 +6,7 @@ const out='test-results/preferences';fs.mkdirSync(out,{recursive:true});
  const results=[];
  for(const engine of process.env.ENGINES?process.env.ENGINES.split(','):process.env.CI?['chromium']:['chromium','webkit']){
   const browser=await (engine==='chromium'?chromium:webkit).launch({headless:true,...(engine==='chromium'&&!process.env.CI?{channel:'msedge'}:{})});
+  try{
   for(const [name,width,height]of [['phone',320,568],['tablet',768,1024],['desktop',1920,1080]]){
    const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:name!=='desktop',deviceScaleFactor:2});
    await context.addInitScript(()=>localStorage.setItem('math-survival-2.settings',JSON.stringify({grade:3,domain:'all',unit:'all',level:2,auto:false,mode:'explore',target:2,limit:0,character:'explorer',weapon:'storm',map:'forest',combat:'easy'})));
@@ -22,12 +23,28 @@ const out='test-results/preferences';fs.mkdirSync(out,{recursive:true});
     if(mode==='explore'){
      const i=await p.evaluate(()=>__game.answerOrbs.findIndex(x=>x.correct));await p.locator('#answerAccess button').nth(i).tap();await p.locator('#continueQuestion').tap();assert(await p.evaluate(()=>__game.state.running&&__game.state.quizActive));
     }else{
-     assert(await p.evaluate(()=>{const r=__game;r.resolveAnswer(r.answerOrbs.find(x=>x.correct));const t=r.state.lastQuiz;r.state.mission=null;r.state.paused=false;r.state.levelUpPending=false;r.update(16,t+29999);if(r.state.quizActive)return false;r.update(16,t+30001);return r.state.running&&r.state.quizActive&&r.v2.quizInterval===30000;}));
+     const cadence=await p.evaluate(()=>{
+      const r=__game,s=r.state,question=s.problem.instanceId;
+      // Keep late-game combat, pickups and upgrades out of this timer check.
+      r.enemies=[];r.projectiles=[];r.items=[];r.expDrops=[];
+      s.exp=0;s.mission=null;s.missionDue=null;s.paused=false;s.levelUpPending=false;s.levelUpQueue=0;
+      r.player.invincible=1000;
+      r.resolveAnswer(r.answerOrbs.find(orb=>orb.correct));
+      const answered=!s.quizActive&&r.v2.answers.at(-1)?.instanceId===question;
+      const answeredAt=s.lastQuiz;
+      s.lastItem=answeredAt+30001;
+      r.clock=answeredAt+29999;r.update(16,r.clock);
+      const tooEarly=s.quizActive;
+      r.clock=answeredAt+30001;r.update(16,r.clock);
+      return {answered,tooEarly,nextQuestion:s.quizActive&&s.problem.instanceId!==question,running:s.running,interval:r.v2.quizInterval};
+     });
+     assert.deepEqual(cadence,{answered:true,tooEarly:false,nextQuestion:true,running:true,interval:30000},`${engine} ${name} ${mode} question interval`);
     }
     if(mode==='survival')await p.screenshot({path:`${out}/${engine}-${name}-game.png`});
     if(!await p.locator('#playMenu').isVisible())await p.locator('#pauseBtn').tap();await p.locator('#mainMenuBtn').tap();
    }
    assert.deepEqual(errors,[]);results.push({engine,name,width,height,pass:true});console.log('PASS preferences '+engine+' '+name);await context.close();
-  }await browser.close();
+  }
+  }finally{await browser.close();}
  }fs.writeFileSync(out+'/report.json',JSON.stringify({url:root,results},null,2));
 })().catch(e=>{console.error(e);process.exitCode=1});
