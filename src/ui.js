@@ -28,6 +28,7 @@ function stopDash(e) {
     }
 
 function initAudio() {
+      if (gameRuntime.muted) return;
       if(gameRuntime.audioReady&&gameRuntime.audioCtx.state==="closed"){
         gameRuntime.audioReady=false;gameRuntime.musicTimer=null;gameRuntime.worldSynth?.stop?.();gameRuntime.worldSynth=null;gameRuntime.mp3Gain=null;
       }
@@ -57,11 +58,15 @@ function initAudio() {
       gameRuntime.startPersistentMusic();
     }
 
-function setMuted(value) {
+function setMuted(value, activate=false) {
+      const wasMuted = gameRuntime.muted;
       gameRuntime.muted = value;
       gameRuntime.muteBtn.textContent = gameRuntime.muted ? "🔇 소리 꺼짐" : "🔊 소리 켜짐";
       if (gameRuntime.musicBtn) gameRuntime.musicBtn.textContent = gameRuntime.muted ? "🔇 브금 꺼짐" : "🎵 브금 유지 중";
+      const playSound=document.getElementById('playSound');
+      if(playSound)playSound.textContent=value?'🔇 소리 켜기':'🔊 소리 끄기';
       if (gameRuntime.audioReady) gameRuntime.masterGain.gain.value = gameRuntime.muted ? 0 : 1;gameRuntime.v3?.ui.applyAudio();gameRuntime.v2?.persistSound();
+      if(!value&&(activate||wasMuted&&gameRuntime.audioReady))gameRuntime.initAudio();
     }
 
 function playTone(freq, duration = 0.08, type = "sine", volume = 0.25, target = gameRuntime.sfxGain, delay = 0) {
@@ -86,7 +91,7 @@ function startWorldMusic() {
     }
 
 function startPersistentMusic() {
-      if(!gameRuntime.audioReady)return;
+      if(!gameRuntime.audioReady||gameRuntime.muted)return;
       if(gameRuntime.bgmStyle==='world'){
         if(gameRuntime.mp3Gain)gameRuntime.mp3Gain.gain.value=0;
         startWorldMusic();
@@ -105,7 +110,7 @@ function startPersistentMusic() {
       if(music.status==='loading')return;
       if(music.status==='error'&&navigator.onLine===false){startWorldMusic();return;}
       music.start().then(()=>{
-        if(gameRuntime.musicTimer!==music||gameRuntime.bgmStyle==='world')return;
+        if(gameRuntime.musicTimer!==music||gameRuntime.bgmStyle==='world'||gameRuntime.muted)return;
         if(music.status==='playing')gameRuntime.worldSynth?.stop();
         else startWorldMusic();
       });
@@ -241,7 +246,8 @@ function openLevelUpPanel(savedTitles) {
         const btn = document.createElement("button");
         btn.className = "upgradeBtn";
         const badgeCls = option.badgeKind === "new" ? " is-new" : option.badgeKind === "synergy" ? " is-synergy" : option.badgeKind === "break" ? " is-break" : "";
-        btn.innerHTML = `${option.badge ? `<span class="cardBadge${badgeCls}">${option.badge}</span>` : ""}<span class="emoji">${option.sprite?spriteMarkup(option.sprite):option.emoji}</span><span class="title">${option.title}</span><span class="desc">${option.desc}</span>${option.tip?`<span class="tip">✨ ${option.tip}</span>`:""}`;
+        const changes=option.changes?.filter(Boolean).map(change=>`<span class="upgradeChange">${change}</span>`).join('')||'';
+        btn.innerHTML = `${option.badge ? `<span class="cardBadge${badgeCls}">${option.badge}</span>` : ""}<span class="emoji">${option.sprite?spriteMarkup(option.sprite):option.emoji}</span><span class="title">${option.title}</span><span class="desc">${option.desc}</span>${changes}${option.tip?`<span class="tip">✨ ${option.tip}</span>`:""}`;
         btn.addEventListener("click", () => gameRuntime.chooseUpgrade(option));
         gameRuntime.upgradeChoices.appendChild(btn);
       });

@@ -3,12 +3,33 @@ import {validRecord} from '../storage.js';
 import {qrSVG} from './qr-gen.js';
 import {analyzeMisconceptions,renderMisconceptionRows} from '../diagnostics.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export function assignmentURL(config, curriculum, base) {
- const task={grade:config.grade,domain:config.domain,unit:config.unit,level:config.level,auto:!!config.auto,target:config.target,limit:config.limit,combat:config.combat,questionMode:config.questionMode||'orbs'};
+const taskFields=['grade','domain','unit','level','auto','target','limit','combat','questionMode'];
+const taskIdPattern=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+function checkedTask(config,curriculum){
+ const task=Object.fromEntries(taskFields.map(key=>[key,config[key]]));
+ task.combat??='normal';
  const errors=validateConfig({...task,mode:'explore',character:'explorer',weapon:'storm'},curriculum);if(errors.length)throw Error(errors.join(' '));
- const url=new URL(base);url.search='';url.hash='';url.searchParams.set('task',JSON.stringify({version:1,...task}));return url.href;
+ if(typeof task.auto!=='boolean'||!['orbs','popup'].includes(task.questionMode))throw Error('과제 설정 형식 오류');
+ return task;
 }
-export function readAssignment(url,curriculum){const raw=new URL(url).searchParams.get('task');if(!raw)return null;if(raw.length>3000)throw Error('과제 링크가 너무 깁니다.');const task=JSON.parse(raw);if(task.version!==1)throw Error('지원하지 않는 과제 링크입니다.');const safe={};for(const key of ['grade','domain','unit','level','auto','target','limit','combat','questionMode'])safe[key]=task[key];assignmentURL(safe,curriculum,url);if(typeof safe.auto!=='boolean'||!['orbs','popup'].includes(safe.questionMode))throw Error('과제 설정 형식 오류');return safe;}
+export function assignmentURL(config,curriculum,base){
+ const task=checkedTask({...config,auto:!!config.auto,questionMode:config.questionMode||'orbs'},curriculum);
+ const url=new URL(base);
+ url.search='';url.hash='';
+ url.searchParams.set('task',JSON.stringify({version:2,id:crypto.randomUUID(),...task}));
+ return url.href;
+}
+export function readAssignment(url,curriculum){
+ const raw=new URL(url).searchParams.get('task');
+ if(!raw)return null;
+ if(raw.length>3000)throw Error('과제 링크가 너무 깁니다.');
+ const task=JSON.parse(raw);
+ if(![1,2].includes(task?.version))throw Error('지원하지 않는 과제 링크입니다.');
+ const safe=checkedTask(task,curriculum);
+ if(task.version===1)return {...safe,assignmentId:['v1',...Object.values(safe)].join('_')};
+ if(typeof task.id!=='string'||!taskIdPattern.test(task.id))throw Error('과제 번호 형식 오류');
+ return {...safe,assignmentId:task.id};
+}
 export function mergeResults(files){const ids=new Set(),records=[],rejected=[];let duplicates=0;
  for(const file of files){try{if(new TextEncoder().encode(file.text).length>10*1024*1024)throw Error('파일이 너무 큽니다. 10MB 이하로 선택해 주세요.');const data=JSON.parse(file.text),rows=Array.isArray(data.records)?data.records:[data];for(const row of rows){if(!validRecord(row))throw Error('이 게임에서 저장한 학습 기록 파일이 아닙니다.');}for(const row of rows){if(ids.has(row.sessionId)){duplicates++;continue;}ids.add(row.sessionId);records.push(row);}}catch(e){rejected.push({file:file.name,error:e instanceof SyntaxError?'파일을 읽을 수 없어요. 자세한 기록 또는 모든 학습 기록 파일을 선택해 주세요.':e.message});}}
  const concepts={},units={},students={},wrongByStudent={};let total=0,correct=0;
@@ -46,5 +67,16 @@ export function mountTeacher(r,curriculum,configFromUI){const $=id=>document.get
   };
   renderReport('all');$('classExport').disabled=!report.records.length;$('studentExport').disabled=!report.records.length;$('classPrint').disabled=!report.records.length;};
  $('classExport').onclick=()=>{if(!report)return;const url=URL.createObjectURL(new Blob([classCSV(report)],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='math-survival-class-concepts.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};$('studentExport').onclick=()=>{if(!report)return;const url=URL.createObjectURL(new Blob([studentCSV(report)],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='math-survival-class-students.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};$('classPrint').onclick=()=>window.print();$('classClear').onclick=()=>{report=null;$('classFiles').value='';$('classReport').replaceChildren();$('classExport').disabled=true;$('studentExport').disabled=true;$('classPrint').disabled=true;};
- try{const task=readAssignment(location.href,curriculum);if(task){$('mode').value='explore';for(const key of ['grade','domain']){$(key).value=task[key];$(key).dispatchEvent(new Event('change',{bubbles:true}));}$('unit').value=task.unit;$('unit').dispatchEvent(new Event('change',{bubbles:true}));for(const [key,id]of Object.entries({level:'mathLevel',target:'target',limit:'limit',combat:'difficulty',questionMode:'questionMode'}))$(id).value=task[key];$('autoLevel').checked=task.auto;$('mode').dispatchEvent(new Event('change',{bubbles:true}));const unitName=task.unit==='all'?'선택 영역 전체':curriculum.grades.flatMap(g=>g.units).find(u=>u.id===task.unit)?.name||task.unit;$('taskStatus').textContent=`📌 선생님 과제 · ${task.grade}학년 ${unitName} · 목표 ${task.target}문항 · ${task.limit?'제한 '+task.limit+'초':'시간 무제한'} — 설정을 확인하고 시작하세요.`;r.v2.validate();}}catch(e){$('taskStatus').textContent='과제 링크를 적용하지 않았습니다. '+e.message;}
+ try{
+  const task=readAssignment(location.href,curriculum);
+  if(!task)return null;
+  $('mode').value='explore';
+  for(const key of ['grade','domain','unit']){$(key).value=task[key];$(key).dispatchEvent(new Event('change',{bubbles:true}));}
+  for(const [key,id]of Object.entries({level:'mathLevel',target:'target',limit:'limit',combat:'difficulty',questionMode:'questionMode'}))$(id).value=task[key];
+  $('autoLevel').checked=task.auto;
+  $('mode').dispatchEvent(new Event('change',{bubbles:true}));
+  const unitName=task.unit==='all'?'선택 영역 전체':curriculum.grades.flatMap(g=>g.units).find(u=>u.id===task.unit)?.name||task.unit;
+  $('taskStatus').textContent=`📌 선생님 과제 · ${task.grade}학년 ${unitName} · 목표 ${task.target}문항 · ${task.limit?'제한 '+task.limit+'초':'시간 무제한'}`;
+  return task;
+ }catch(e){$('taskStatus').textContent='과제 링크를 적용하지 않았습니다. '+e.message;return null;}
 }

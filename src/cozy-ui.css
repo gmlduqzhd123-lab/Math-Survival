@@ -89,6 +89,7 @@ body.reduce-motion #questionBox.newQuestion{animation:none}
 .srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media(max-height:640px){#newQuestionBadge{margin-bottom:2px;padding:0 8px;line-height:1.25;font-size:calc(12px * var(--reading-scale))}}
 .upgradeBtn .tip{display:block;margin-top:6px;padding:4px 8px;border-radius:10px;background:#fff4d6;color:#7a5a1e;font-size:12px;font-weight:700;line-height:1.4}
+.upgradeBtn .upgradeChange{display:block;margin:5px 0 0;padding:3px 6px;border-radius:8px;background:#e4f3e9;color:#174335;font-size:.86rem;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
 /* Keyboard tips only help on computers; touch screens hide them. */
 @media(hover:none){.choiceHint,.keyboardOnly,.answerKeyHint{display:none}}
 /* Read-aloud sits at the side of the question so it doesn't make the question area taller. */

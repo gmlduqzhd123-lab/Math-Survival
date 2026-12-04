@@ -1,5 +1,6 @@
 import {NEW_CHARACTERS} from './v3/content-data.js';
 import {drawSprite,WEAPON_SPRITES} from './sprites.js';
+import {upgradeChange} from './v3/weapons-data.js';
 export const CHARACTERS={
  explorer:{name:'용감한 탐험가',icon:'🐹',color:'#f6b875',hp:140,speed:4.8,attack:24,rate:490,description:'체력 140 · 빠른 이동 · 탐험 폭발'},
  mage:{name:'번개 마법사',icon:'🧙',color:'#a59dfb',hp:100,speed:4.35,attack:26,rate:350,description:'체력 100 · 빠른 공격 · 시간 번개'},
@@ -7,6 +8,14 @@ export const CHARACTERS={
 };
 Object.assign(CHARACTERS,NEW_CHARACTERS);
 export const WEAPONS={storm:{description:"캐릭터 주위로 숫자 구슬을 쏴요.",name:'숫자 폭풍',icon:'🌀',evolution:'무한 숫자 폭풍'},compass:{description:"컴퍼스가 날아갔다 돌아오며 몬스터를 맞혀요.",name:'황금 컴퍼스',icon:'📐',evolution:'태양 컴퍼스'},fraction:{description:"가까운 몬스터를 공격하고 보호막을 조금씩 채워요.",name:'분수 방패',icon:'🛡️',evolution:'완전 분수 방패'},lightning:{description:"번개가 여러 몬스터를 차례로 맞혀요.",name:'연산 번개',icon:'⚡',evolution:'연쇄 연산 번개'}};
+function classicWeaponStats(id,level,evolved){
+ const mul=evolved?2:1;
+ const basic={cooldown:(id==='lightning'?1700:2200)/mul};
+ if(id==='storm')return {...basic,count:6+level*2,damage:(15+level*5)*mul};
+ if(id==='compass')return {...basic,count:evolved?4:2,damage:(25+level*8)*mul};
+ if(id==='fraction')return {count:evolved?2:1,damage:(12+level*5)*mul};
+ return {...basic,count:level+(evolved?3:0),damage:(30+level*8)*mul};
+}
 export function hazardContains(h,p){if(h.shape==='circle')return Math.hypot(p.x-h.x,p.y-h.y)<h.r+p.r;if(h.shape==='ring'){const d=Math.hypot(p.x-h.x,p.y-h.y);return Math.abs(d-h.r)<h.width+p.r;}if(h.shape==='rect')return Math.abs(p.x-h.x)<h.w/2+p.r&&Math.abs(p.y-h.y)<h.h/2+p.r;
  const dx=p.x-h.x,dy=p.y-h.y,c=Math.cos(h.angle),s=Math.sin(h.angle),along=dx*c+dy*s,across=-dx*s+dy*c;return along>-p.r&&along<h.length+p.r&&Math.abs(across)<h.width+p.r;}
 export function createCombatV2(r,settings){
@@ -37,15 +46,15 @@ export function createCombatV2(r,settings){
   lines=lines.filter(l=>now<l.until);
   const rainbowMul=now<s.rainbowUntil?1.22:1,feverMul=now<s.feverUntil?1/1.35:1;
   for(const [key,lvl] of Object.entries(s.newWeapons)){
-   if(!lvl||!WEAPONS[key])continue;const ev=evolved(key),mul=ev?2:1;
+   if(!lvl||!WEAPONS[key])continue;const ev=evolved(key),stats=classicWeaponStats(key,lvl,ev);
    if(key==='fraction'){
-    if(now-lastShield>=1000){lastShield=now;for(const e of r.enemies){if(Math.hypot(e.x-p.x,e.y-p.y)<75+e.r)r.damageEnemy(e,(12+lvl*5)*mul*rainbowMul);}}
-    if(now-(s.weaponTimes.fraction||0)>10000){s.shield=Math.min(8,s.shield+(ev?2:1));s.weaponTimes.fraction=now;}continue;
+    if(now-lastShield>=1000){lastShield=now;for(const e of r.enemies){if(Math.hypot(e.x-p.x,e.y-p.y)<75+e.r)r.damageEnemy(e,stats.damage*rainbowMul);}}
+    if(now-(s.weaponTimes.fraction||0)>10000){s.shield=Math.min(8,s.shield+stats.count);s.weaponTimes.fraction=now;}continue;
    }
-   if(now-(s.weaponTimes[key]||0)<(key==='lightning'?1700:2200)/mul*feverMul||!r.enemies.length)continue;s.weaponTimes[key]=now;
-   if(key==='storm'){for(let i=0;i<6+lvl*2;i++){const angle=i*Math.PI*2/(6+lvl*2);r.projectiles.push({kind:'orb',x:p.x,y:p.y,vx:Math.cos(angle)*6,vy:Math.sin(angle)*6,r:8,damage:(15+lvl*5)*mul*rainbowMul,life:75,pierce:ev?2:0,color:'#67e8f9'});}}
-   if(key==='compass'){for(let i=0;i<(ev?4:2);i++)r.projectiles.push({kind:'boomerang',x:p.x,y:p.y,t:0,angle:i*Math.PI/2,speed:7,r:14,damage:(25+lvl*8)*mul*rainbowMul,life:95,pierce:2,color:'#facc15'});}
-   if(key==='lightning'){let from={x:p.x,y:p.y};const targets=[...r.enemies].sort((a,b)=>r.distance(a,p)-r.distance(b,p)).slice(0,lvl+(ev?3:0));for(const e of targets){r.damageEnemy(e,(30+lvl*8)*mul*rainbowMul);lines.push({x:from.x,y:from.y,tx:e.x,ty:e.y,until:now+250});from=e;}r.sfx('speed');}
+   if(now-(s.weaponTimes[key]||0)<stats.cooldown*feverMul||!r.enemies.length)continue;s.weaponTimes[key]=now;
+   if(key==='storm'){for(let i=0;i<stats.count;i++){const angle=i*Math.PI*2/stats.count;r.projectiles.push({kind:'orb',x:p.x,y:p.y,vx:Math.cos(angle)*6,vy:Math.sin(angle)*6,r:8,damage:stats.damage*rainbowMul,life:75,pierce:ev?2:0,color:'#67e8f9'});}}
+   if(key==='compass'){for(let i=0;i<stats.count;i++)r.projectiles.push({kind:'boomerang',x:p.x,y:p.y,t:0,angle:i*Math.PI/2,speed:7,r:14,damage:stats.damage*rainbowMul,life:95,pierce:2,color:'#facc15'});}
+   if(key==='lightning'){let from={x:p.x,y:p.y};const targets=[...r.enemies].sort((a,b)=>r.distance(a,p)-r.distance(b,p)).slice(0,stats.count);for(const e of targets){r.damageEnemy(e,stats.damage*rainbowMul);lines.push({x:from.x,y:from.y,tx:e.x,ty:e.y,until:now+250});from=e;}r.sfx('speed');}
   }
  }
  function draw(now){const ctx=r.ctx;
@@ -63,6 +72,11 @@ export function createCombatV2(r,settings){
   }
   ctx.strokeStyle=CHARACTERS[s.character||'explorer'].color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(r.worldToScreenX(p.x),r.worldToScreenY(p.y),p.r+7,0,Math.PI*2);ctx.stroke();
  }
- function upgrades(){return Object.entries(WEAPONS).filter(([key])=>s.newWeapons[key]<3).map(([key,w])=>{const cur=s.newWeapons[key]||0;return {emoji:w.icon,sprite:WEAPON_SPRITES[key],badge:cur===0?'NEW':`Lv.${cur}→${cur+1}`,badgeKind:cur===0?'new':'level',title:w.name+' '+(cur+1)+'단계',desc:w.description+' 이미 있다면 더 강해져요.',tip:'3단계 + 정답 5번 연속 = '+w.evolution,apply(){s.newWeapons[key]++;s.weaponLevel++;}};});}
+ function upgrades(){return Object.entries(WEAPONS).filter(([key])=>s.newWeapons[key]<3).map(([key,w])=>{
+  const cur=s.newWeapons[key]||0,ev=!!s.evolved[key],before=classicWeaponStats(key,cur,ev),after=classicWeaponStats(key,cur+1,ev||cur===2&&s.bestCombo>=5);
+  const [countName,unit]={storm:['구슬 수','개'],compass:['컴퍼스 수','개'],fraction:['10초마다 채우는 보호막','개'],lightning:['한 번에 맞히는 적','마리']}[key];
+  const changes=[upgradeChange(countName,cur?before.count:0,after.count,unit),upgradeChange('한 번 피해',cur?before.damage:0,after.damage)].filter(Boolean);
+  return {slot:key,emoji:w.icon,sprite:WEAPON_SPRITES[key],badge:cur===0?'NEW':`Lv.${cur}→${cur+1}`,badgeKind:cur===0?'new':'level',title:w.name+' '+(cur+1)+'단계',desc:w.description,changes,tip:'3단계 + 정답 5번 연속 = '+w.evolution,apply(){s.newWeapons[key]++;s.weaponLevel++;}};
+ });}
  return {save:()=>({lastShield}),load(d){hazards=[];lines=[];lastShield=d.lastShield||0;},reset,tick,draw,skill,upgrades,hazards:()=>hazards,evolved};
 }

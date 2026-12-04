@@ -1,4 +1,5 @@
-import {selectUpgradeCards} from './v3/weapons-data.js';
+import {selectUpgradeCards,upgradeChange} from './v3/weapons-data.js';
+import {PETS,petStrength} from './v3/content-data.js';
 // Levels come 1.5x sooner than the original 90 + 34·level curve; answer rewards stay half a level.
 export const EXP_RATE = 1.5;
 // Extracted from upstream. Cross-system state is supplied by the shared runtime.
@@ -33,19 +34,35 @@ function checkLevelUp() {
     }
 
 function upgradeOptions(all=false) {
+      const s=gameRuntime.state,p=gameRuntime.player;
+      const nextSpread=Math.min(5,s.weaponSpread+1),nextPierce=Math.min(4,s.weaponPierce+1);
+      const nextRate=Math.min(s.fireRate,Math.max(175,s.fireRate-42));
+      const pet=gameRuntime.v3?.content.pet||'fairy',strength=petStrength(pet,s.petLevel);
       const options = [
-        { emoji:"🐹", title:"캐릭터 성장", desc:"체력 한도가 15 늘어나고 체력도 회복해요. 조금 더 빠르게 움직여요.", apply(){ gameRuntime.state.maxHp+=15; gameRuntime.state.hp=gameRuntime.clamp(gameRuntime.state.hp+25+gameRuntime.state.healBonus,0,gameRuntime.state.maxHp); gameRuntime.player.speed+=0.12; } },
-        { emoji:"❤️", sprite:"healing-heart", title:"회복력 강화", desc:"정답을 맞히거나 하트를 먹으면 체력이 더 많이 차요. 지금 체력을 회복하고 보호막도 하나 얻어요.", apply(){ gameRuntime.state.healBonus+=4; gameRuntime.state.shield=Math.min(8,gameRuntime.state.shield+1); gameRuntime.state.hp=gameRuntime.clamp(gameRuntime.state.hp+18,0,gameRuntime.state.maxHp); } },
-        { emoji:"🔮", sprite:"knowledge-staff", slot:"magic", title:"마법구 강화", desc:"마법구가 더 세지고 더 빠르게 날아가요.", apply(){ gameRuntime.state.weaponLevel++; gameRuntime.state.attackPower+=5; gameRuntime.state.projectileSpeed+=0.35; } },
-        { emoji:"🏹", title:"다중 발사", desc:"한 번에 더 많은 마법구를 쏴요.", apply(){ gameRuntime.state.weaponLevel++; gameRuntime.state.weaponSpread=Math.min(5,gameRuntime.state.weaponSpread+1); gameRuntime.state.attackPower+=2; } },
-        { emoji:"💥", title:"관통 마법", desc:"마법구가 몬스터를 뚫고 계속 날아가요. 여러 몬스터를 맞힐 수 있어요.", apply(){ gameRuntime.state.weaponLevel++; gameRuntime.state.weaponPierce=Math.min(4,gameRuntime.state.weaponPierce+1); gameRuntime.state.attackPower+=3; } },
-        { emoji:"⚡", title:"연사 강화", desc:"마법구를 더 자주 쏴요. 날아가는 속도도 빨라져요.", apply(){ gameRuntime.state.weaponLevel++; gameRuntime.state.fireRate=Math.max(175,gameRuntime.state.fireRate-42); gameRuntime.state.projectileSpeed+=0.22; } },
-        { emoji:"🪐", slot:"satellite", title:"회전 위성", desc:"캐릭터 주위를 빙글빙글 돌며 몬스터를 공격해요. 이미 있다면 더 강해져요.", apply(){ gameRuntime.state.satelliteLevel=Math.min(5,gameRuntime.state.satelliteLevel+1); gameRuntime.state.weaponLevel++; } },
-        { emoji:"📏", slot:"laser", title:"수학 레이저", desc:"가까운 몬스터를 향해 긴 빛줄기를 쏴요.", apply(){ gameRuntime.state.laserLevel=Math.min(4,gameRuntime.state.laserLevel+1); gameRuntime.state.weaponLevel++; gameRuntime.state.attackPower+=2; } },
-        { emoji:"📋", sprite:"math-boomerang", slot:"boomerang", title:"부메랑 칠판", desc:"칠판이 날아갔다 돌아오며 몬스터를 공격해요. 이미 있다면 더 강해져요.", apply(){ gameRuntime.state.boomerangLevel=Math.min(4,gameRuntime.state.boomerangLevel+1); gameRuntime.state.weaponLevel++; } },
-        { emoji:"✏️", sprite:"pencil-sword", slot:"chalk", title:"분필 비", desc:"하늘에서 분필이 떨어져 여러 몬스터를 맞혀요.", apply(){ gameRuntime.state.chalkRainLevel=Math.min(4,gameRuntime.state.chalkRainLevel+1); gameRuntime.state.weaponLevel++; } },
-        { emoji:"🦉", title:"수학요정 강화", desc:"따라오는 펫이 더 세게, 더 자주 공격해요.", apply(){ gameRuntime.state.petLevel=Math.min(5,gameRuntime.state.petLevel+1); gameRuntime.state.weaponLevel++; } }
+        { emoji:"🐹", title:"캐릭터 성장", desc:"체력이 차고 더 빠르게 움직여요.", changes:[upgradeChange('체력 한도',s.maxHp,s.maxHp+15),upgradeChange('이동 속도',p.speed,p.speed+.12,'',2)], apply(){s.maxHp+=15;s.hp=Math.min(s.maxHp,s.hp+25+s.healBonus);p.speed+=.12;} },
+        { emoji:"❤️", sprite:"healing-heart", title:"회복력 강화", desc:"정답을 맞히거나 하트를 먹으면 체력이 더 많이 차요.", changes:[upgradeChange('정답으로 차는 체력',12+s.healBonus,16+s.healBonus),upgradeChange('보호막 수',s.shield,Math.min(8,s.shield+1),'개')], apply(){s.healBonus+=4;s.shield=Math.min(8,s.shield+1);s.hp=Math.min(s.maxHp,s.hp+18);} },
+        { emoji:"🔮", sprite:"knowledge-staff", slot:"magic", title:"마법구 강화", desc:"마법구가 더 빠르게 날아가요.", changes:[upgradeChange('한 번 피해',s.attackPower,s.attackPower+5,'',1)], apply(){s.weaponLevel++;s.attackPower+=5;s.projectileSpeed+=.35;} },
+        { emoji:"🏹", title:"다중 발사", desc:"한 번에 여러 방향으로 마법구를 쏴요.", changes:[upgradeChange('마법구 수',s.weaponSpread,nextSpread,'개'),upgradeChange('한 번 피해',s.attackPower,s.attackPower+2,'',1)], apply(){s.weaponLevel++;s.weaponSpread=nextSpread;s.attackPower+=2;} },
+        { emoji:"💥", title:"관통 마법", desc:"마법구가 몬스터를 뚫고 계속 날아가요.", changes:[upgradeChange('뚫고 지나가는 적',s.weaponPierce,nextPierce,'마리'),upgradeChange('한 번 피해',s.attackPower,s.attackPower+3,'',1)], apply(){s.weaponLevel++;s.weaponPierce=nextPierce;s.attackPower+=3;} },
+        { emoji:"⚡", title:"연사 강화", desc:"마법구를 연달아 빠르게 쏴요.", changes:[upgradeChange('발사 간격',s.fireRate/1000,nextRate/1000,'초',2),upgradeChange('날아가는 속도',s.projectileSpeed,s.projectileSpeed+.22,'',2)], apply(){s.weaponLevel++;s.fireRate=nextRate;s.projectileSpeed+=.22;} }
       ];
+      for(const [slot,field,max,emoji,title,desc,sprite] of [
+        ['satellite','satelliteLevel',5,'🪐','회전 위성','캐릭터 주위를 빙글빙글 돌며 공격해요.'],
+        ['laser','laserLevel',4,'📏','수학 레이저','가까운 몬스터를 향해 긴 빛줄기를 쏴요.'],
+        ['boomerang','boomerangLevel',4,'📋','부메랑 칠판','칠판이 날아갔다 돌아오며 몬스터를 공격해요.','math-boomerang'],
+        ['chalk','chalkRainLevel',4,'✏️','분필 비','하늘에서 분필이 떨어져 여러 몬스터를 맞혀요.','pencil-sword']
+      ]){
+        const level=s[field];
+        if(level>=max)continue;
+        const [label,before,after,unit]=slot==='satellite'?['위성 수',level,level+1,'개']:slot==='chalk'?['떨어지는 분필',level?chalkCount(level):0,chalkCount(level+1),'개']:['한 번 피해',level?legacyDamage(slot,level):0,legacyDamage(slot,level+1),''];
+        options.push({emoji,title,desc,sprite,slot,changes:[upgradeChange(label,before,after,unit)],apply(){s[field]++;s.weaponLevel++;if(slot==='laser')s.attackPower+=2;}});
+      }
+      if(strength!==null&&s.petLevel<5)options.push({
+        emoji:PETS[pet].icon,title:pet==='fairy'?'수학요정 강화':PETS[pet].name+' 강화',
+        desc:pet==='cloud'?'회복 구름이 체력을 더 많이 채워 줘요.':'함께 다니는 친구의 공격이 더 세져요.',
+        changes:[upgradeChange(pet==='cloud'?'한 번에 차는 체력':'친구의 한 번 피해',strength,petStrength(pet,s.petLevel+1))],
+        apply(){s.petLevel++;s.weaponLevel++;}
+      });
       const choices=[...(gameRuntime.v3?gameRuntime.v3.weapons.filterLegacy(options):options), ...gameRuntime.v2.upgrades()];
       return all?choices:selectUpgradeCards(choices,gameRuntime.v3?.weapons.levels||{});
     }
@@ -169,6 +186,8 @@ function shoot(now) {
       gameRuntime.playTone(520 + gameRuntime.state.weaponLevel * 18, .045, "square", .045);
     }
 
+const legacyDamage=(slot,level)=>slot==='laser'?62+level*24:36+level*12;
+const chalkCount=level=>4+level*2;
 function fireLaser(now) {
       if (gameRuntime.state.laserLevel <= 0 || gameRuntime.enemies.length === 0) return;
       const delay = Math.max(1150, 3600 - gameRuntime.state.laserLevel * 420);
@@ -183,7 +202,7 @@ function fireLaser(now) {
 
       const ang = Math.atan2(target.y - gameRuntime.player.y, target.x - gameRuntime.player.x);
       const length = 760 + gameRuntime.state.laserLevel * 80;
-      const damage = 62 + gameRuntime.state.laserLevel * 24;
+      const damage = legacyDamage('laser',gameRuntime.state.laserLevel);
 
       gameRuntime.projectiles.push({
         kind: "laser",
@@ -227,7 +246,7 @@ function fireBoomerang(now) {
         speed: 7.4 + gameRuntime.state.boomerangLevel * 0.55,
         t: 0,
         r: 16 + gameRuntime.state.boomerangLevel * 2,
-        damage: 36 + gameRuntime.state.boomerangLevel * 12,
+        damage: legacyDamage('boomerang',gameRuntime.state.boomerangLevel),
         life: 95,
         pierce: 99,
         color: "#fbbf24"
@@ -241,7 +260,7 @@ function fireChalkRain(now) {
       if (now - gameRuntime.state.lastChalkRain < delay) return;
       gameRuntime.state.lastChalkRain = now;
 
-      const count = 4 + gameRuntime.state.chalkRainLevel * 2;
+      const count = chalkCount(gameRuntime.state.chalkRainLevel);
       for (let i = 0; i < count; i++) {
         const p = gameRuntime.randomPointAroundPlayer(80, 420);
         gameRuntime.projectiles.push({

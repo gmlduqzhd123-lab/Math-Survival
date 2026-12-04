@@ -9,6 +9,7 @@ export const MAP_MARKERS={
  secret:{symbol:'◆',color:'#dec4ff',name:MAP_EVENTS.secret.name}
 };
 const compass=['동쪽','남동쪽','남쪽','남서쪽','서쪽','북서쪽','북쪽','북동쪽'];
+export const distanceText=distance=>distance<10?'10칸 이내':'약 '+Math.round(distance/10)*10+'칸';
 const THEMES={
  forest:{names:['이끼 유적','반딧불 숲','달빛 연못','버섯 마을','세계수 광장','바람 언덕','숨은 보물숲','나무 정령터','별빛 계곡'],colors:['#264837','#183f36','#254c48','#385139','#203f30','#41523b','#294936','#234739','#304f48'],landmarks:['ruin','tree','arch','camp','tree','tower','ruin','tree','arch'],stone:'#a7c6a1',light:'#f6db89'},
  desert:{names:['모래 유적','황금 사구','오아시스','카라반 쉼터','태양 신전','바람 협곡','숨은 황금터','수정 사막','고대 성문'],colors:['#68462b','#75532f','#47655b','#695236','#755733','#5c4236','#735b39','#594f4c','#624632'],landmarks:['ruin','tower','tree','camp','ruin','arch','ruin','crystal','arch'],stone:'#e6be84',light:'#ffde80'},
@@ -41,9 +42,9 @@ function landmark(z,l){const image=document.createElement('canvas');image.width=
  c.fillStyle=l.light;c.font='15px Jua, sans-serif';c.textAlign='center';c.fillText(z.name,0,253);
  return image;
 }
-export function createWorld(r){let layout=null,grid=new Map(),key='',visited=new Set(),current=-1;let side=300,quality=null;const chunks=new Map(),art=new Map();
+export function createWorld(r){let layout=null,grid=new Map(),key='',visited=new Set(),current=-1,waypointId=null;let side=300,quality=null;const chunks=new Map(),art=new Map();
  function active(){return !!layout&&r.state.worldW===WORLD_SIZE.width&&r.state.worldH===WORLD_SIZE.height&&!r.v3?.dungeon.active;}
- function sync(){const next=r.state.currentMapKey;if(next!==key){key=next;layout=worldLayout(key);grid=obstacleGrid(layout?.obstacles||[]);chunks.clear();art.clear();visited.clear();current=-1;}return active();}
+ function sync(){const next=r.state.currentMapKey;if(next!==key){key=next;layout=worldLayout(key);grid=obstacleGrid(layout?.obstacles||[]);chunks.clear();art.clear();visited.clear();current=-1;waypointId=null;}return active();}
  function start(){key='';visited=new Set();sync();}
  function tick(){if(!sync())return;const z=regionAt(layout,r.player.x,r.player.y);if(current!==z.id){current=z.id;if(!visited.has(z.id)){visited.add(z.id);r.showToast('🧭 '+z.name+' · 발견 '+visited.size+'/9');}}}
  function tile(cx,cy){const id=cx+','+cy;if(chunks.has(id))return chunks.get(id);const image=document.createElement('canvas');image.width=image.height=300;const c=image.getContext('2d'),rand=random(cx*7919+cy*104729+key.length*17),z=regionAt(layout,cx*side,cy*side);c.fillStyle=z.color;c.fillRect(0,0,300,300);for(const region of layout.regions){const left=Math.max(cx*side,region.x),top=Math.max(cy*side,region.y),right=Math.min((cx+1)*side,region.x+region.w),bottom=Math.min((cy+1)*side,region.y+region.h);if(right>left&&bottom>top){c.fillStyle=region.color;c.fillRect((left-cx*side)*300/side,(top-cy*side)*300/side,(right-left)*300/side,(bottom-top)*300/side);}}const count=r.v2.settings.low?12:25;for(let i=0;i<count;i++){const x=rand()*300,y=rand()*300,rad=8+rand()*20;c.globalAlpha=.08+rand()*.12;ellipse(c,x,y,rad,rad*.45,layout.stone);c.strokeStyle=layout.stone;c.lineWidth=2;c.beginPath();c.moveTo(x,y);c.lineTo(x-6,y-12);c.moveTo(x,y);c.lineTo(x+6,y-16);c.stroke();}c.globalAlpha=1;decorateTile(c,key,rand,300/side,r.v2.settings.low);chunks.set(id,image);if(chunks.size>40)chunks.delete(chunks.keys().next().value);return image;}
@@ -57,23 +58,38 @@ export function createWorld(r){let layout=null,grid=new Map(),key='',visited=new
   for(const site of layout.sites){
    if(site.used||!visited.has(site.region))continue;
    const {symbol,color}=MAP_MARKERS[site.type],sx=x+site.x/layout.width*w,sy=y+site.y/layout.height*h;
+   if(site.id===waypointId){
+    c.beginPath();c.arc(sx,sy,10,0,Math.PI*2);c.strokeStyle='#fff5aa';c.lineWidth=2;c.stroke();
+    c.strokeStyle='#172438';c.lineWidth=3;
+   }
    c.fillStyle=color;c.strokeText(symbol,sx,sy);c.fillText(symbol,sx,sy);
   }
   c.restore();
  }
+ function placeInfo(site){
+  const dx=site.x-r.player.x,dy=site.y-r.player.y,distance=Math.hypot(dx,dy);
+  const direction=distance<80?'바로 근처':compass[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
+  return {...site,name:layout.regions[site.region].name,direction,distance};
+ }
+ function waypoint(){
+  if(!active()||!waypointId)return null;
+  const site=layout.sites.find(site=>site.id===waypointId&&!site.used&&visited.has(site.region));
+  return site?placeInfo(site):null;
+ }
+ function toggleWaypoint(id){
+  if(!sync()||!layout.sites.some(site=>site.id===id&&!site.used&&visited.has(site.region)))return false;
+  waypointId=waypointId===id?null:id;
+  return true;
+ }
  function guide(){
   if(!sync())return null;
-  const places=layout.sites.filter(site=>visited.has(site.region)).map(site=>{
-   const dx=site.x-r.player.x,dy=site.y-r.player.y,distance=Math.hypot(dx,dy);
-   const direction=distance<80?'바로 근처':compass[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
-   return {name:layout.regions[site.region].name,type:site.type,direction,used:site.used,distance};
-  }).sort((a,b)=>Number(a.used)-Number(b.used)||a.distance-b.distance);
-  return {current:regionAt(layout,r.player.x,r.player.y).name,places};
+  const places=layout.sites.filter(site=>visited.has(site.region)).map(placeInfo).sort((a,b)=>Number(a.used)-Number(b.used)||a.distance-b.distance);
+  return {current:regionAt(layout,r.player.x,r.player.y).name,places,waypointId:waypoint()?.id??null};
  }
- function save(){return {visited:[...visited],used:active()?layout.sites.filter(x=>x.used).map(x=>x.id):[]};}
- function load(d){key='';sync();visited=new Set(d.visited);current=-1;if(active())for(const site of layout.sites)site.used=d.used.includes(site.id);}
+ function save(){return {visited:[...visited],used:active()?layout.sites.filter(x=>x.used).map(x=>x.id):[],waypointId:waypoint()?.id??null};}
+ function load(d){key='';sync();visited=new Set(d.visited);current=-1;if(active())for(const site of layout.sites)site.used=d.used.includes(site.id);waypointId=typeof d.waypointId==='string'?d.waypointId:null;}
  // Obstacles only exist on the overworld; dungeons and older fixed maps are unaffected.
  function blocked(x,y,pad=0){return active()&&blockedAt(grid,x,y,pad);}
  function constrain(e,target){return active()&&constrainIn(grid,e,target);}
- return {start,tick,draw,minimap,guide,sync,save,load,blocked,constrain,get active(){return active();},get layout(){return layout;},get sites(){return active()?layout.sites:[];},get visited(){return visited;},get cacheSize(){return {chunks:chunks.size,landmarks:art.size};}};
+ return {start,tick,draw,minimap,guide,waypoint,toggleWaypoint,sync,save,load,blocked,constrain,get active(){return active();},get layout(){return layout;},get sites(){return active()?layout.sites:[];},get visited(){return visited;},get cacheSize(){return {chunks:chunks.size,landmarks:art.size};}};
 }

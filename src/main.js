@@ -382,7 +382,9 @@ v2.mount();
 runtime.tutorial=createTutorial(runtime);runtime.tutorial.mount();
 runtime.audioFocus=createAudioFocus(runtime);runtime.audioFocus.mount();
 // Only trusted user gestures unlock sound. Later gestures also recover suspended audio.
-const unlockAudio=event=>{if(event.isTrusted&&!runtime.muted)runtime.initAudio();};
+const unlockAudio=event=>{
+  if(event.isTrusted&&!runtime.muted&&!event.target.closest?.('#muteBtn,#musicBtn,#playSound'))runtime.initAudio();
+};
 document.addEventListener('pointerdown',unlockAudio,{passive:true});
 document.addEventListener('keydown',unlockAudio);
 window.addEventListener('online',()=>{if(runtime.audioReady&&runtime.musicTimer?.status==='error')runtime.startPersistentMusic();});
@@ -400,10 +402,13 @@ v2.setInput(input);
     };
     runtime.startNewRun = (override, {tutorial=false}={}) => {
       if (newAdventure.open) return;
+      const next = override ?? v2.assignmentConfig() ?? undefined;
       if (override ? validateConfig(override, curriculum).length : !v2.validate()) return;
-      const saved = v2.pendingSave();
-      if (!saved) { beginAdventure(override, v2.savedSession(), tutorial); return; }
-      proposedAdventure = {override, session:saved.v2.sessionId, opener:document.activeElement, tutorial};
+      const saved = v2.pendingSave(next);
+      if (!saved) { beginAdventure(next, v2.savedSession(next), tutorial); return; }
+      proposedAdventure = {override:next, session:saved.v2.sessionId, opener:document.activeElement, tutorial};
+      document.getElementById("newAdventureTitle").textContent = next?.assignmentId ? "과제를 다시 시작할까요?" : "저장한 모험을 바꿀까요?";
+      document.getElementById("newAdventureHelp").textContent = next?.assignmentId ? "이 과제에서 저장한 진행 위치를 처음부터 시작해요." : "새로 시작하면 이 번호로 저장한 모험을 이어할 수 없어요.";
       newAdventure.showModal();
       cancelNewAdventure.focus();
     };
@@ -420,7 +425,7 @@ v2.setInput(input);
       const {override, session, opener, tutorial} = proposedAdventure;
       proposedAdventure = null;
       newAdventure.close();
-      if (v2.savedSession() !== session) { opener?.focus(); runtime.startNewRun(override,{tutorial}); return; }
+      if (v2.savedSession(override) !== session) { opener?.focus(); runtime.startNewRun(override,{tutorial}); return; }
       beginAdventure(override, session, tutorial);
     });
     mainMenuBtn.addEventListener("click", returnToMainMenu);
@@ -459,8 +464,8 @@ v2.setInput(input);
       initAudio();
     });
 
-    muteBtn.addEventListener("click", () => { initAudio(); setMuted(!muted); });
-    musicBtn.addEventListener("click", () => { initAudio(); setMuted(!muted); });
+    muteBtn.addEventListener("click", () => setMuted(!muted,true));
+    musicBtn.addEventListener("click", () => setMuted(!muted,true));
 
     window.addEventListener("resize", () => {
       if (syncCanvasViewport()) {

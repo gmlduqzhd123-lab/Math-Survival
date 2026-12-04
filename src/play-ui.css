@@ -20,6 +20,8 @@ body:not(.game-running) #mapPlacesBtn{visibility:hidden}
 #mapPlaces ul{list-style:none;padding:0;margin:8px 0}#mapPlaces .mapLegend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:13px}
 #mapPlaces .mapMarker{display:inline-grid;place-items:center;width:23px;height:23px;border-radius:6px;background:#172438;color:var(--marker);flex:none}
 #discoveredPlaces li{display:flex;align-items:center;gap:8px;padding:7px 3px;border-top:1px solid #c8d8c1;overflow-wrap:anywhere}#discoveredPlaces small{margin-left:auto;text-align:right;min-width:5ch}
+#discoveredPlaces button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 8px;text-align:left}
+#discoveredPlaces button[aria-pressed="true"]{background:#fff0c8;border-color:#9b6715;color:#4b3616}
 #playMenu{width:min(520px,94vw);max-height:90dvh;overflow:auto;border:1px solid #c8d8c1;border-radius:24px;background:#fffbed;color:#234d40;padding:20px;box-shadow:0 16px 60px #092c3655}
 #playMenu::backdrop{background:#12382ec7}#playMenu h2{margin:0 0 8px;font-size:28px}#playMenu p{line-height:1.6}#playMenu #resumePlay{width:100%;background:#2f7358;color:white;min-height:48px}
 #menuActions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}body.simple-play #menuActions button{position:static!important;transform:none!important;width:100%;font-size:16px;min-height:48px;padding:8px}#menuActions:not(.has-fullscreen) #playSound{grid-column:1/-1}#fullscreenTip{margin:0 0 8px;color:#4c6a5e}
@@ -114,6 +116,7 @@ body.simple-play button#dashBtn:active{transform:scale(.95)}
 #startPanel .copyright{font-size:12px;margin:16px 0 0}
 #homeCollection .adventureBanner{padding:10px;font-size:14px}
 .assignmentSummary{margin:0;color:#286b57;font-size:15px}
+.assignmentHome{justify-self:center;padding:6px;color:#285346;text-underline-offset:3px}
 
 /* Stop browser pull-to-refresh without disabling menu scrolling. */
 html,body{overscroll-behavior-y:none}

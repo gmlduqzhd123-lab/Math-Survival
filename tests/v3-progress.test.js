@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createProgress,validateProgress,PROGRESS_KEY,ACHIEVEMENTS,dailySeed} from '../src/v3/progress.js';import {KEY} from '../src/storage.js';import {baseMode} from '../src/v3/modes.js';
+import {createProgress,validateProgress,PROGRESS_KEY,PROGRESS_PENDING,ACHIEVEMENTS,dailySeed} from '../src/v3/progress.js';import {KEY} from '../src/storage.js';import {baseMode} from '../src/v3/modes.js';
 const fixture=()=>{const m=new Map([[KEY,'protected learning bytes']]);return {m,getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)};};
 test('별도 성장 키·정산 멱등·영구 강화·해금·학습 원문 보존',()=>{const st=fixture(),store=createProgress(st),run={id:'run1',kills:100,correct:10,bosses:1,seconds:90,gold:500,evolutions:1,seen:{worlds:['forest'],monsters:['sprout']}};assert(store.settle(run));const coins=store.data.coins;assert(!store.settle(run));assert.equal(store.data.coins,coins);assert.equal(st.getItem(KEY),'protected learning bytes');assert(store.upgrade('health'));assert(store.unlock('characters','rabbit',60,true));assert(!store.unlock('characters','rabbit',60,true));const reload=createProgress(st);assert.equal(reload.data.upgrades.health,1);assert(reload.data.characters.includes('rabbit'));assert(ACHIEVEMENTS.length>=30);assert(store.data.achievements.length>=5);assert.notEqual(PROGRESS_KEY,KEY);});
 test('손상 성장 JSON은 자동 덮어쓰기 금지·quota 표시·복원 검증',()=>{const st=fixture();st.setItem(PROGRESS_KEY,'{broken');const store=createProgress(st);assert(store.blocked);store.settle({id:'x',gold:5});assert.equal(st.getItem(PROGRESS_KEY),'{broken');assert.equal(st.getItem(KEY),'protected learning bytes');assert.throws(()=>store.restore('{}'));const quota=createProgress({getItem:()=>null,setItem(){throw Error('quota');}});quota.settle({id:'q',gold:4});assert(quota.error.includes('저장 실패'));});
@@ -33,4 +33,31 @@ test('성장 복원 저장이 실패하면 현재 메모리와 저장 기록도 
  assert.equal(JSON.stringify(store.data),before);assert.equal(st.getItem(PROGRESS_KEY),stored);assert(!store.blocked);assert(store.error.includes('저장 실패'));
  const blocked=createProgress({getItem:()=>'{broken',setItem:st.setItem});
  assert.equal(blocked.restore(before),false);assert(blocked.blocked);assert.equal(blocked.data.coins,0);
+});
+test('동시 정산과 오래 열린 탭의 음량 변경에 두 판의 골드와 업적을 보존',()=>{
+ const st=fixture(),setItem=st.setItem;
+ Object.defineProperty(st,'length',{get:()=>st.m.size});
+ st.key=i=>[...st.m.keys()][i]??null;
+ const first=createProgress(st,{locks:null}),second=createProgress(st,{locks:null}),settings=createProgress(st,{locks:null});
+ const a={id:'forest-run',gold:11,correct:1,seconds:21,seen:{worlds:['forest']}};
+ const b={id:'desert-run',gold:7,correct:1,seconds:34,seen:{worlds:['desert']}};
+ // The other tab writes before the first tab's operation is durable.
+ st.setItem=(key,value)=>{
+  if(key.startsWith(PROGRESS_PENDING)&&JSON.parse(value).run?.id===a.id)assert(second.settle(b));
+  setItem(key,value);
+ };
+ assert(first.settle(a));
+ assert(settings.setVolume('music',.25));
+ assert(!second.settle(a));
+ const {history,coins,stats,achievements,audio,seen}=createProgress(st,{locks:null}).data;
+ assert.deepEqual(history.map(run=>run.id).sort(),[b.id,a.id]);
+ assert.equal(coins,28);
+ assert.equal(stats.runs,2);
+ assert.equal(stats.correct,2);
+ assert.equal(stats.longest,34);
+ assert.equal(stats.worldCount,2);
+ assert.deepEqual([...seen.worlds].sort(),['desert','forest']);
+ assert.deepEqual([...achievements].sort(),['correct-1','runs-1']);
+ assert.equal(audio.music,.25);
+ assert.equal(st.getItem(KEY),'protected learning bytes');
 });

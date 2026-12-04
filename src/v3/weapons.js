@@ -1,4 +1,4 @@
-import {NEW_WEAPONS,LEGACY_WEAPONS,PASSIVES,EVOLUTIONS,ULTIMATES,weaponStats,eligibleEvolution} from './weapons-data.js';
+import {NEW_WEAPONS,LEGACY_WEAPONS,PASSIVES,EVOLUTIONS,ULTIMATES,weaponStats,eligibleEvolution,weaponUpgradeChanges,upgradeChange} from './weapons-data.js';
 export function createWeapons(r,battle){let levels={},passives={},evolved={},times={},breaks={},effects=[],unlocked={},animationUntil=0,chests=new Set();
  const s=r.state,p=r.player;
  function start(){levels={magic:1,[s.startWeapon||'storm']:1};passives={};evolved={};times={};breaks={};effects=[];unlocked={};chests=new Set();animationUntil=0;for(const id of Object.keys(NEW_WEAPONS))s.newWeapons[id]=levels[id]||0;}
@@ -28,8 +28,49 @@ export function createWeapons(r,battle){let levels={},passives={},evolved={},tim
   if(!NEW_WEAPONS[recipe.weapon]){if(recipe.weapon==='magic')s.attackPower+=18;if(recipe.weapon==='satellite')s.satelliteLevel=Math.max(4,s.satelliteLevel);if(recipe.weapon==='laser')s.laserLevel=Math.max(4,s.laserLevel);if(recipe.weapon==='boomerang')s.boomerangLevel=Math.max(4,s.boomerangLevel);if(recipe.weapon==='chalk')s.chalkRainLevel=Math.max(4,s.chalkRainLevel);}
   r.showToast('✨ '+recipe.name);r.sfx('level');return recipe;
  }
- function upgrades(){const out=[];const allWeapons={...LEGACY_WEAPONS,...NEW_WEAPONS};for(const [id,w]of Object.entries(NEW_WEAPONS)){if(!hasRoom(id))continue;const level=levels[id]||0;if(level<5)out.push({slot:id,emoji:w.icon,badge:level===0?'NEW':`Lv.${level}→${level+1}`,badgeKind:level===0?'new':'level',title:w.name+' '+(level+1)+'단계',desc:`${w.description} ${level?"더 세게, 더 자주 공격해요.":"새 무기를 얻어요."}`,tip:`5단계 + ${PASSIVES[EVOLUTIONS.find(x=>x.weapon===id).passive].name} 2단계 + 보물상자 = 진화`,apply(){gain(id);s.weaponLevel++;}});else out.push({slot:id,emoji:w.icon,badge:'한계 돌파',badgeKind:'break',title:w.name+' 더 강하게',desc:'5단계가 되어도 더 강해질 수 있어요! 공격이 5%씩 더 세져요. 진화한 뒤에도 효과가 있어요.',apply(){breaks[id]=(breaks[id]||0)+1;s.weaponLevel++;}});}
-  for(const [id,spec]of Object.entries(PASSIVES)){const pLvl=passives[id]||0;if(pLvl>=5||!pLvl&&Object.keys(passives).length>=6)continue;const matches=EVOLUTIONS.filter(x=>x.passive===id);const ownedTarget=matches.find(x=>(levels[x.weapon]||0)>0&&!evolved[x.weapon]);const tip=ownedTarget?`⭐ 보유 중인 ${allWeapons[ownedTarget.weapon].name} 진화에 필요해요!`:matches.length?`진화 재료: ${matches.slice(0,2).map(x=>allWeapons[x.weapon].name).join('·')}`:'';out.push({emoji:spec.icon,badge:pLvl===0?'NEW':`Lv.${pLvl}→${pLvl+1}`,badgeKind:ownedTarget?'synergy':pLvl===0?'new':'level',title:spec.name+' '+(pLvl+1)+'단계',desc:spec.description,...(tip?{tip}:{}),apply(){passives[id]=(passives[id]||0)+1;if(id==='power')s.attackPower+=3;if(id==='haste')s.fireRate=Math.max(150,s.fireRate*.94);if(id==='heart'){s.maxHp+=12;s.hp=Math.min(s.maxHp,s.hp+12);}if(id==='armor')s.shield=Math.min(8,s.shield+1);}});}return out;
+ function passiveChange(id,level){
+  if(id==='heart')return upgradeChange('체력 한도',s.maxHp,s.maxHp+12);
+  if(id==='energy')return upgradeChange('정답으로 얻는 에너지',12+2*level,14+2*level);
+  if(id==='magnet')return upgradeChange('보석을 줍는 거리',140+20*level,160+20*level,'칸');
+  if(id==='luck')return upgradeChange('강한 공격이 나올 확률',6+4*level+(r.v3?.progress.data.upgrades.luck||0)*1.5,10+4*level+(r.v3?.progress.data.upgrades.luck||0)*1.5,'%',1);
+  const [label,step]={
+   power:['새 무기 추가 공격력',8],haste:['새 무기 공격 간격 줄이기',6],
+   area:['새 무기 추가 공격 범위',8],armor:['부딪힐 때 피해 줄이기',6]
+  }[id];
+  return upgradeChange(label,step*level,step*(level+1),'%');
+ }
+ function upgrades(){
+  const out=[],allWeapons={...LEGACY_WEAPONS,...NEW_WEAPONS};
+  for(const [id,w] of Object.entries(NEW_WEAPONS)){
+   if(!hasRoom(id))continue;
+   const level=levels[id]||0;
+   const changes=weaponUpgradeChanges(id,level,passives,!!evolved[id],breaks[id]||0);
+   if(level<5)out.push({
+    slot:id,emoji:w.icon,badge:level===0?'NEW':`Lv.${level}→${level+1}`,badgeKind:level===0?'new':'level',
+    title:w.name+' '+(level+1)+'단계',desc:w.description,changes,
+    tip:`5단계 + ${PASSIVES[EVOLUTIONS.find(x=>x.weapon===id).passive].name} 2단계 + 보물상자 = 진화`,
+    apply(){gain(id);s.weaponLevel++;}
+   });
+   else out.push({
+    slot:id,emoji:w.icon,badge:'한계 돌파',badgeKind:'break',title:w.name+' 더 강하게',
+    desc:'5단계의 무기를 한 번 더 강화해요.',changes,
+    apply(){breaks[id]=(breaks[id]||0)+1;s.weaponLevel++;}
+   });
+  }
+  for(const [id,spec] of Object.entries(PASSIVES)){
+   const level=passives[id]||0;
+   if(level>=5||!level&&Object.keys(passives).length>=6)continue;
+   const matches=EVOLUTIONS.filter(x=>x.passive===id);
+   const owned=matches.find(x=>levels[x.weapon]>0&&!evolved[x.weapon]);
+   const tip=owned?`⭐ 보유 중인 ${allWeapons[owned.weapon].name} 진화에 필요해요!`:
+    `진화 재료: ${matches.slice(0,2).map(x=>allWeapons[x.weapon].name).join('·')}`;
+   out.push({
+    emoji:spec.icon,badge:level===0?'NEW':`Lv.${level}→${level+1}`,badgeKind:owned?'synergy':level===0?'new':'level',
+    title:spec.name+' '+(level+1)+'단계',desc:spec.description,changes:[passiveChange(id,level)],tip,
+    apply(){passives[id]=(passives[id]||0)+1;if(id==='power')s.attackPower+=3;if(id==='haste')s.fireRate=Math.max(150,s.fireRate*.94);if(id==='heart'){s.maxHp+=12;s.hp=Math.min(s.maxHp,s.hp+12);}if(id==='armor')s.shield=Math.min(8,s.shield+1);}
+   });
+  }
+  return out;
  }
  function filterLegacy(options){return options.filter(o=>!o.slot||hasRoom(o.slot)).map(o=>({...o,apply(){if(o.slot&&!hasRoom(o.slot))return;if(o.slot)gain(o.slot);o.apply();}}));}
  function draw(now){const ctx=r.ctx;for(const fx of effects){if(!r.isNearScreen(fx.x,fx.y,fx.r))continue;ctx.save();ctx.globalAlpha=.4;ctx.strokeStyle=fx.color;ctx.fillStyle=fx.color;ctx.lineWidth=fx.style==='beam'?12:3;ctx.beginPath();const x=r.worldToScreenX(fx.x),y=r.worldToScreenY(fx.y);if(fx.style==='beam'){ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(fx.angle)*fx.r,y+Math.sin(fx.angle)*fx.r);}else{ctx.arc(x,y,fx.r,0,Math.PI*2);if(!r.v2.settings.reduced)ctx.fill();}ctx.stroke();ctx.restore();}

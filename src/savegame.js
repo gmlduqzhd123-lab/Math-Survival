@@ -1,14 +1,23 @@
 import {PETS,MAP_EVENTS} from './v3/content-data.js';
 import {NEW_WEAPONS,LEGACY_WEAPONS,PASSIVES} from './v3/weapons-data.js';
 import {MONSTERS} from './v3/monsters.js';
-// One saved run per student number (or one shared slot without a number) in this browser.
+// One ordinary run per student. Assignments have their own keys for each student and link.
 // Learning records stay in storage.js; this only keeps what is needed to continue a run.
 export const SAVE_KEY='math-survival-3.saves.v1',SAVE_VERSION=1;
+export const ASSIGNMENT_SAVE_PREFIX=SAVE_KEY+'.task.';
 // Browser input, camera and ordinary pause menus are rebuilt; questions and rewards are retained.
 const TRANSIENT=['running','paused','map','cameraX','cameraY','merchantOpen','dashRequested'];
 const encode=value=>JSON.stringify(value,(k,v)=>typeof v==='number'&&!Number.isFinite(v)?(v>0?'Infinity':v<0?'-Infinity':null):v);
 const decode=text=>JSON.parse(text,(k,v)=>v==='Infinity'?Infinity:v==='-Infinity'?-Infinity:v);
-export const slotFor=studentNo=>studentNo?String(studentNo):'guest';
+export const slotFor=(studentNo,assignmentId)=>{
+ const student=studentNo?String(studentNo):'guest';
+ return assignmentId?student+':'+assignmentId:student;
+};
+const storageKeyFor=slot=>{
+ if(/^(guest|[1-9][0-9]?)$/.test(slot))return SAVE_KEY;
+ if(/^(guest|[1-9][0-9]?):[a-z0-9_-]{1,100}$/.test(slot))return ASSIGNMENT_SAVE_PREFIX+slot;
+ return null;
+};
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const maps=['forest','desert','library','ocean','clockwork','sky'];
@@ -53,24 +62,24 @@ export function createSaves(storage){
  // Some browsers block storage entirely; then saving is simply unavailable.
  if(storage===undefined)try{storage=globalThis.localStorage;}catch{storage=null;}
  let error='';
- function readAll(){try{if(!storage)throw Error('저장 공간에 접근할 수 없어요.');const raw=storage.getItem(SAVE_KEY);if(!raw)return {version:SAVE_VERSION,slots:{}};if(raw.length>8*1024*1024)throw Error('저장 파일이 너무 커요.');const data=decode(raw);if(data?.version!==SAVE_VERSION||!plain(data.slots))throw Error('저장 파일을 읽을 수 없어요.');
+ function readAll(key){try{if(!storage)throw Error('저장 공간에 접근할 수 없어요.');const raw=storage.getItem(key);if(!raw)return {version:SAVE_VERSION,slots:{}};if(raw.length>8*1024*1024)throw Error('저장 파일이 너무 커요.');const data=decode(raw);if(data?.version!==SAVE_VERSION||!plain(data.slots))throw Error('저장 파일을 읽을 수 없어요.');
   // Never merge prototype keys from corrupted browser storage into game objects.
   const inspect=(v,depth=0)=>{if(depth>24)throw Error('저장 구조 오류');if(v&&typeof v==='object')for(const [k,x]of Object.entries(v)){if(['__proto__','constructor','prototype'].includes(k))throw Error('저장 구조 오류');inspect(x,depth+1);}};inspect(data);error='';return data;
  }catch(e){error=e.message;return null;}}
- function writeAll(data){try{if(!storage)return false;if(Object.keys(data.slots).length)storage.setItem(SAVE_KEY,encode(data));else storage.removeItem(SAVE_KEY);return true;}catch{return false;}}
+ function writeAll(key,data){try{if(!storage)return false;if(Object.keys(data.slots).length)storage.setItem(key,encode(data));else storage.removeItem(key);return true;}catch{return false;}}
  return {
   get error(){return error;},
-  get(slot){const save=readAll()?.slots[slot];return validRun(save)?save:null;},
-  put(slot,save,expectedSession){const data=readAll();if(!data||!validRun(save)||!(/^(guest|[1-9][0-9]?)$/).test(slot))return false;
+  get(slot){const key=storageKeyFor(slot),save=key&&readAll(key)?.slots[slot];return validRun(save)?save:null;},
+  put(slot,save,expectedSession){const key=storageKeyFor(slot),data=key&&readAll(key);if(!data||!validRun(save))return false;
    const current=validRun(data.slots[slot])?data.slots[slot]:null;
    if(expectedSession!==undefined&&(current?.v2.sessionId??null)!==expectedSession)return false;
    if(current&&current.v2.sessionId===save.v2.sessionId){
     const prior=current.v2.answers,next=save.v2.answers;
     if(save.clock<current.clock||next.length<prior.length||answerSignature(prior)!==answerSignature(next.slice(0,prior.length)))return false;
    }
-   data.slots[slot]=save;return writeAll(data);
+   data.slots[slot]=save;return writeAll(key,data);
   },
-  remove(slot,sessionId){const data=readAll();if(!data)return false;if(!(slot in data.slots)||sessionId!==undefined&&data.slots[slot]?.v2?.sessionId!==sessionId)return true;delete data.slots[slot];return writeAll(data);}
+  remove(slot,sessionId){const key=storageKeyFor(slot),data=key&&readAll(key);if(!data)return false;if(!(slot in data.slots)||sessionId!==undefined&&data.slots[slot]?.v2?.sessionId!==sessionId)return true;delete data.slots[slot];return writeAll(key,data);}
  };
 }
 export function captureRun(r,v2State){

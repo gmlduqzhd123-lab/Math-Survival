@@ -29,8 +29,19 @@ test('audio interruptions resume and a closed device gets a fresh graph on inter
   const gain=()=>({gain:{value:0},connect(){}});
   class Context{state='suspended';destination={};createGain=gain;resume(){this.state='running';return Promise.resolve();}}
   globalThis.window.AudioContext=Context;
-  const old={state:'closed'},runtime={audioReady:true,audioCtx:old,musicTimer:{old:true},muted:true,startPersistentMusic(){assert.equal(this.musicTimer,null);this.musicTimer={fresh:true};}};
+  const old={state:'closed'},runtime={audioReady:true,audioCtx:old,musicTimer:{old:true},muted:false,startPersistentMusic(){assert.equal(this.musicTimer,null);this.musicTimer={fresh:true};}};
   createSystem(runtime).initAudio();assert.notEqual(runtime.audioCtx,old);assert.equal(runtime.audioReady,true);
-  assert.equal(runtime.audioCtx.state,'running');assert.equal(runtime.masterGain.gain.value,0);assert(runtime.musicTimer.fresh);
+  assert.equal(runtime.audioCtx.state,'running');assert.equal(runtime.masterGain.gain.value,1);assert(runtime.musicTimer.fresh);
  }finally{if(previous===undefined)delete globalThis.window;else globalThis.window=previous;}
+});
+
+test('음소거 상태에서는 오디오 장치와 배경음악을 시작하지 않음',()=>{
+ const runtime={muted:true,audioReady:false};
+ const ui=createSystem(runtime);
+ ui.initAudio();
+ assert.equal(runtime.audioReady,false);
+ runtime.audioReady=true;
+ runtime.audioCtx={};
+ ui.startPersistentMusic();
+ assert.equal(runtime.musicTimer,undefined);
 });

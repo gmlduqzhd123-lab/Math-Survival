@@ -17,6 +17,13 @@ export const PETS={
  fox:{name:'번개 여우',icon:'🦊',kind:'chain',period:1800,unlock:460},
  phoenix:{name:'지식 불사조',icon:'🐦',kind:'revive',period:7000,unlock:620}
 };
+export function petStrength(id,level){
+ if(id==='fairy')return 12+5*level;
+ if(id==='bee')return 14+5*level;
+ if(id==='cloud')return 7+level;
+ if(id==='fox')return 25+4*level;
+ return null;
+}
 export const NEW_WORLDS={
  ocean:{name:'소수 바다',worldW:3200,worldH:2200,base:'#103b4b',grid:'rgba(152,227,242,.13)',accent:'#4ab5cf',accent2:'#9edeea',deco:['🐚','🪸','🌊','🫧','🐠']},
  clockwork:{name:'확률 시계탑',worldW:3100,worldH:2150,base:'#3d2b42',grid:'rgba(222,194,244,.13)',accent:'#d2a775',accent2:'#e7c28e',deco:['⚙️','⏳','🎲','🔔','✨']},

@@ -1,5 +1,5 @@
 import {createControlLayout} from './control-layout.js';
-import {MAP_MARKERS} from './v3/world.js';
+import {MAP_MARKERS,distanceText} from './v3/world.js';
 const $=id=>document.getElementById(id);
 // UI preferences never replace learning or progression records.
 export function createPlayUI(r){
@@ -51,8 +51,14 @@ export function createPlayUI(r){
    const symbol=document.createElement('span');symbol.className='mapMarker';symbol.style.setProperty('--marker',marker.color);
    symbol.textContent=marker.symbol;symbol.setAttribute('aria-hidden','true');
    const label=document.createElement('span');label.textContent=place.name+' · '+marker.name;
-   const status=document.createElement('small');status.textContent=place.used?'다녀왔어요':place.direction;
-   item.append(symbol,label,status);return item;
+   const status=document.createElement('small');status.textContent=place.used?'다녀왔어요':place.direction+' · '+distanceText(place.distance);
+   if(place.used)item.append(symbol,label,status);
+   else{
+    const button=document.createElement('button');
+    button.type='button';button.dataset.waypoint=place.id;button.setAttribute('aria-pressed',String(place.id===guide.waypointId));
+    button.append(symbol,label,status);item.append(button);
+   }
+   return item;
   }));
   $('emptyPlaces').hidden=guide.places.length>0;
  }
@@ -83,6 +89,13 @@ export function createPlayUI(r){
   $('menuActions').insertAdjacentHTML('beforebegin','<p id="runSaveStatus" role="status" hidden></p>');
   $('menuActions').insertAdjacentHTML('afterend','<details id="mapPlaces"><summary>발견한 장소</summary><p id="currentRegion"></p><ul class="mapLegend"></ul><ul id="discoveredPlaces"></ul><p id="emptyPlaces">새 지역을 걸어 보면 장소가 표시돼요.</p></details>');
   $('mapPlaces').querySelector('.mapLegend').innerHTML=Object.values(MAP_MARKERS).map(({symbol,color,name})=>`<li><span class="mapMarker" style="--marker:${color}" aria-hidden="true">${symbol}</span> ${name}</li>`).join('');
+  $('discoveredPlaces').addEventListener('click',e=>{
+   const button=e.target.closest('button[data-waypoint]');
+   if(!button||!r.v3.world.toggleWaypoint(button.dataset.waypoint))return;
+   const id=r.v3.world.waypoint()?.id;
+   for(const item of $('discoveredPlaces').querySelectorAll('button'))item.setAttribute('aria-pressed',String(item.dataset.waypoint===id));
+   r.v2.saveRun();
+  });
   const full=document.createElement('button');full.id='fullscreenBtn';full.type='button';$('playSound').after(full);
   if(canFullscreen()){$('menuActions').classList.add('has-fullscreen');full.onclick=()=>{prefs.fullscreen=!isFullscreen();save();if(prefs.fullscreen)enterFullscreen();else exitFullscreen();};syncFullscreen();for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,()=>{syncFullscreen();lockLandscape();});}
   else{full.remove();if(!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone)$('menuActions').insertAdjacentHTML('afterend','<p id="fullscreenTip" class="small">아이폰에서는 공유 버튼 → ‘홈 화면에 추가’로 열면 주소창 없이 화면 전체로 할 수 있어요.</p>');}
