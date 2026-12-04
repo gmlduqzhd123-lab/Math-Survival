@@ -199,6 +199,15 @@ body.app-booting #wrap{visibility:hidden}
     <button type="button" id="dashBtn" aria-label="대시">대시</button><span id="moveKeyHint" class="keyHint" aria-hidden="true">이동 <kbd>방향키</kbd> / <kbd>WASD</kbd></span><span id="dashKeyHint" class="keyHint" aria-hidden="true">대시 <kbd>Space</kbd></span><button id="skillBtn">특수 스킬 E</button><div id="playControls"><button id="pauseBtn">⏸ 일시정지</button><button id="playSound">🔊 소리</button></div><div id="answerAccess" aria-label="정답 구슬 접근 버튼"></div><div id="explanation" aria-live="polite"></div>
   </div>
 
+  <dialog id="newAdventureDialog" aria-labelledby="newAdventureTitle" aria-describedby="newAdventureHelp">
+    <h2 id="newAdventureTitle">저장한 모험을 바꿀까요?</h2>
+    <p id="newAdventureHelp">새로 시작하면 이 번호로 저장한 모험을 이어할 수 없어요.</p>
+    <div class="row">
+      <button type="button" id="cancelNewAdventure" autofocus>돌아가기</button>
+      <button type="button" id="confirmNewAdventure">새로 시작</button>
+    </div>
+  </dialog>
+
   <script src="./src/startup.js?v=startup-2" onerror="var status=document.getElementById('startupStatus');document.getElementById('loadingPanel').append(status,document.getElementById('repairStartup'));status.hidden=false;status.textContent='게임 파일을 불러오지 못했어요. 연결을 확인하고 새로 불러오기를 눌러 주세요.'; var retry=document.getElementById('repairStartup'); retry.hidden=false; retry.onclick=function(){location.reload();};"></script>
   <script>
   // 📱 오프라인 열기 (서비스 워커) — 인터넷이 끊겨도 한 번 열어 본 게임은 다시 열림

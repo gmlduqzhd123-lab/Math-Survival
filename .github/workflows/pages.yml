@@ -62,6 +62,7 @@ jobs:
           ENGINES=chromium node tests/controls-layout.cjs
           ENGINES=chromium node tests/tutorial.cjs
           ENGINES=chromium node tests/resume-safety.cjs
+          ENGINES=chromium node tests/learning-continuity.cjs
           ENGINES=chromium node tests/audio-focus-browser.cjs
           node tests/home-exit.cjs
           node tests/ui-ux-browser.cjs
@@ -73,6 +74,7 @@ jobs:
           node tests/startup.cjs
           npm run test:build-browser
           node tests/growth-offline.cjs
+          node tests/offline-assets.cjs
           GAME_URL=http://127.0.0.1:4174/Math-Survival/ BGM_OFFLINE=1 node tests/bgm-browser.cjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
@@ -98,6 +100,7 @@ jobs:
           node tests/controls-layout.cjs
           node tests/tutorial.cjs
           node tests/resume-safety.cjs
+          node tests/learning-continuity.cjs
           node tests/audio-focus-browser.cjs
   deploy:
     needs: [verify, mobile-webkit]

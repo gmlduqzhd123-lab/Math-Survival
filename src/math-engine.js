@@ -59,7 +59,7 @@ export function generateProblem(config,curriculum,rng){
  case 'percentGraph':{const percent=int(rng,1,9)*10;operands=[percent];answer=String(100-percent);text=`${config.grade===5?'띠':'원'}그래프: 축구 ${percent}%, 농구 □%. 두 항목만 있을 때 농구는 몇 %인가요?`;explain=`전체는 100%입니다. 100 − ${percent} = ${answer}이므로 ${answer}%입니다.`;break;}
  case 'correspondence':operands=[a,b];answer=String(a*b);text=`△ = □ × ${b}인 대응 관계에서 □가 ${a}이면 △는?`;explain=`관계식에 □ = ${a}를 넣으면 ${a} × ${b} = ${answer}입니다.`;break;
  case 'commonDivisor':case 'commonMultiple':{operands=[a,b];const common=Number(gcd(BigInt(a),BigInt(b)));answer=String(type==='commonDivisor'?common:a*b/common);text=`${a}와 ${b}의 ${type==='commonDivisor'?'최대공약수':'최소공배수'}는?`;const divisors=n=>Array.from({length:n},(_,i)=>i+1).filter(i=>n%i===0).join(', ');explain=type==='commonDivisor'?`${a}의 약수: ${divisors(a)}. ${b}의 약수: ${divisors(b)}. 공통인 약수 중 가장 큰 수는 ${answer}입니다.`:`${a}의 배수와 ${b}의 배수 중 공통인 가장 작은 수는 ${answer}입니다. (${a} × ${b} ÷ 최대공약수 ${common})`;break;}
- case 'probability':{const total=2,red=int(rng,0,2);operands=[red,total];answer=frac(red,total);step=1/total;text=`똑같은 구슬 ${total}개 중 빨간 구슬은 ${red}개입니다. 무작위로 1개 뽑을 때 빨간 구슬이 나올 가능성을 수로 나타내면?`;explain=`각 구슬을 뽑을 가능성이 같으므로 빨간 구슬 수 ÷ 전체 구슬 수 = ${answer}입니다.`;break;}
+ case 'probability':{const total=config.reviewVariant?2*int(rng,2,5):2,red=int(rng,0,2)*total/2;operands=[red,total];answer=frac(red,total);step=1/total;text=`똑같은 구슬 ${total}개 중 빨간 구슬은 ${red}개입니다. 무작위로 1개 뽑을 때 빨간 구슬이 나올 가능성을 수로 나타내면?`;explain=`각 구슬을 뽑을 가능성이 같으므로 빨간 구슬 수 ÷ 전체 구슬 수 = ${answer}입니다.`;break;}
  default:throw new Error('알 수 없는 문항 유형: '+type);
  }
  const opts=[answer],canonical=new Set([rational(answer)]),misconceptions={[rational(answer)]:'correct'};

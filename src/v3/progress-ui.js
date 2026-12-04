@@ -17,7 +17,7 @@ export function createProgressUI(r,store){let lastHUD=0;
   const petRoles={attack:'자동 공격',heal:'주기 회복',collect:'자석 수집',shield:'보호막 지원',slow:'적 감속',chain:'연쇄 번개',revive:'1회 부활'};
   const monsterRoles={chase:'추격형',charge:'돌진 예고',ranged:'원거리 공격',split:'분열형',summon:'소환형',tank:'높은 체력',heal:'주변 회복'};
   const entryThumb=(kind,id,item)=>{
-   if(kind==='characters'&&NEW_CHARACTERS[id])return `<img class="catalogThumb" src="${portraitURL(id)}" alt="">`;
+   if(kind==='characters'&&NEW_CHARACTERS[id])return `<img class="catalogThumb" src="${portraitURL(id)}" alt="" loading="lazy" decoding="async">`;
    if(kind==='characters'&&CHARACTER_GEAR[id])return `<img class="catalogThumb" src="${spriteURL(CHARACTER_GEAR[id])}" alt="">`;
    if(kind==='weapons'&&WEAPON_SPRITES[id])return `<img class="catalogThumb" src="${spriteURL(WEAPON_SPRITES[id])}" alt="">`;
    return `<span class="catalogEmoji" aria-hidden="true">${item.icon||'✦'}</span>`;

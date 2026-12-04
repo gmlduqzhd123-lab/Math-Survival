@@ -54,7 +54,12 @@ const snapshot=p=>p.evaluate(()=>({level:__game.state.level,score:__game.state.s
   await p.click('#toStartBtn');assert.equal(await p.locator('#continueBox').isVisible(),false,'save removed after the game ends');
   // Starting a new game replaces the save for that number.
   await p.click('#startBtn');await p.waitForFunction(()=>__game.clock>300);await p.click('#pauseBtn');await p.click('#saveExitBtn');assert(await p.locator('#continueBox').isVisible());
-  await p.click('#startBtn');await p.waitForFunction(()=>__game.clock>300);await p.click('#pauseBtn');await p.click('#mainMenuBtn');assert.equal(await p.locator('#continueBox').isVisible(),false);
+  assert(await p.locator('#continueBtn').evaluate(button=>button.compareDocumentPosition(document.getElementById('startBtn'))&Node.DOCUMENT_POSITION_FOLLOWING));
+  const kept=await p.evaluate(()=>localStorage.getItem('math-survival-3.saves.v1'));
+  await p.click('#startBtn');await p.locator('#newAdventureDialog').waitFor();assert.equal(await p.evaluate(()=>document.activeElement.id),'cancelNewAdventure');
+  await p.keyboard.press('Enter');assert.equal(await p.locator('#newAdventureDialog').isVisible(),false);
+  assert.equal(await p.evaluate(()=>localStorage.getItem('math-survival-3.saves.v1')),kept);
+  await p.click('#startBtn');await p.locator('#newAdventureDialog').waitFor();await p.click('#confirmNewAdventure');await p.waitForFunction(()=>__game.clock>300);await p.click('#pauseBtn');await p.click('#mainMenuBtn');assert.equal(await p.locator('#continueBox').isVisible(),false);
   assert.deepEqual(errors,[]);results.push({name,passed:true});await context.close();
  }
  // Boss and dungeon modes keep their mode state.

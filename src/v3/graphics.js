@@ -1,4 +1,7 @@
 const images=new Map();
+if(typeof window!=='undefined')window.addEventListener('online',()=>{
+ for(const [key,image] of images)if(image.complete&&!image.naturalWidth)images.delete(key);
+});
 export const portraitURL=id=>new URL(`./assets/${id}.svg`,import.meta.url).href;
 export function drawPortrait(ctx,id,x,y,size){if(!images.has(id)){const image=new Image();image.src=portraitURL(id);images.set(id,image);}const image=images.get(id);if(!image.complete||!image.naturalWidth)return false;ctx.drawImage(image,x-size/2,y-size/2,size,size);return true;}
 // A dark ring traced once around each frame's solid pixels at 2x, drawn under the sprite so monsters

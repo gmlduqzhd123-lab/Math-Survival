@@ -10,7 +10,7 @@ import {createstate} from './state.js';
 import {createplayer} from './player.js';
 import {createItemTypes} from './items.js';
 import {createV2} from './v2.js';
-import {validateCurriculum} from './configuration.js';
+import {validateConfig,validateCurriculum} from './configuration.js';
 import {installInput} from './input.js';
 import {loadSprites,spriteStatus} from './sprites.js';
 const loading=document.getElementById('loadingPanel');
@@ -19,10 +19,18 @@ async function boot(){if(initialized||loadingNow)return;loadingNow=true;document
  try{const response=await fetch(new URL('../data/curriculum.json',import.meta.url));if(!response.ok)throw new Error('HTTP '+response.status);const data=validateCurriculum(await response.json());const runtime=initialize(data);initialized=true;
  // Keep the unfinished legacy layout and fallback fonts out of the first paint.
  if(document.fonts)await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,1500))]);
- document.body.classList.remove('app-booting');loading.remove();if(new URLSearchParams(location.search).has('qa'))window.__game=runtime;window.dispatchEvent(new Event('math-game-ready'));}
+ document.body.classList.remove('app-booting');loading.remove();if(new URLSearchParams(location.search).has('qa'))window.__game=runtime;window.dispatchEvent(new Event('math-game-ready'));scheduleOfflineArt();}
  catch(e){document.getElementById('loadMessage').textContent='학습 데이터를 불러오지 못했습니다. '+e.message;document.getElementById('retryLoad').hidden=false;window.dispatchEvent(new CustomEvent('math-game-load-error',{detail:e.message}));}
  finally{loadingNow=false;}}
 document.getElementById('retryLoad').addEventListener('click',boot);boot();
+
+function scheduleOfflineArt(){
+ if(!navigator.serviceWorker||navigator.connection?.saveData||navigator.onLine===false)return;
+ const warm=()=>navigator.serviceWorker.ready.then(({active})=>active?.postMessage('warm-game-art')).catch(()=>{});
+ if(window.requestIdleCallback)window.requestIdleCallback(warm,{timeout:4000});
+ else window.setTimeout(warm,1500);
+}
+
 function initialize(curriculum){
 const systems = {};
 let clock = 0, accumulator = 0;
@@ -32,7 +40,7 @@ const gameNow = (...args) => systems.gameNow(...args);
     const viewport={width:1000,height:650,dpr:1,scale:1};
     const canvas={get width(){return viewport.width;},get height(){return viewport.height;}};
     const ctx = surface.getContext("2d", {alpha:false});
-    const sprites={ready:loadSprites(),status:spriteStatus};
+    const sprites={get ready(){return loadSprites();},status:spriteStatus};
 
     const syncCanvasViewport = (...args) => systems.syncCanvasViewport(...args);
 
@@ -377,18 +385,48 @@ runtime.audioFocus=createAudioFocus(runtime);runtime.audioFocus.mount();
 const unlockAudio=event=>{if(event.isTrusted&&!runtime.muted)runtime.initAudio();};
 document.addEventListener('pointerdown',unlockAudio,{passive:true});
 document.addEventListener('keydown',unlockAudio);
+window.addEventListener('online',()=>{if(runtime.audioReady&&runtime.musicTimer?.status==='error')runtime.startPersistentMusic();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&runtime.audioReady)runtime.audioCtx.suspend().catch(()=>{});});
 const input=installInput(runtime);
 v2.setInput(input);
 
 
-    document.getElementById("startBtn").addEventListener("click", () => {if(v2.validate()){v2.playUI.startFullscreen();resetGame();}});
-    document.getElementById("restartBtn").addEventListener("click", () => {v2.playUI.startFullscreen();resetGame();});
+    const newAdventure = document.getElementById("newAdventureDialog");
+    const cancelNewAdventure = document.getElementById("cancelNewAdventure");
+    let proposedAdventure = null;
+    const beginAdventure = (override, session, tutorial) => {
+      v2.playUI.startFullscreen();
+      resetGame(undefined, override, session, tutorial);
+    };
+    runtime.startNewRun = (override, {tutorial=false}={}) => {
+      if (newAdventure.open) return;
+      if (override ? validateConfig(override, curriculum).length : !v2.validate()) return;
+      const saved = v2.pendingSave();
+      if (!saved) { beginAdventure(override, v2.savedSession(), tutorial); return; }
+      proposedAdventure = {override, session:saved.v2.sessionId, opener:document.activeElement, tutorial};
+      newAdventure.showModal();
+      cancelNewAdventure.focus();
+    };
+    document.getElementById("startBtn").addEventListener("click", () => runtime.startNewRun());
+    document.getElementById("restartBtn").addEventListener("click", () => runtime.startNewRun());
+    cancelNewAdventure.addEventListener("click", () => newAdventure.close());
+    newAdventure.addEventListener("close", () => {
+      if (newAdventure.open) return;
+      proposedAdventure?.opener?.focus();
+      proposedAdventure = null;
+    });
+    document.getElementById("confirmNewAdventure").addEventListener("click", () => {
+      if (!proposedAdventure) return;
+      const {override, session, opener, tutorial} = proposedAdventure;
+      proposedAdventure = null;
+      newAdventure.close();
+      if (v2.savedSession() !== session) { opener?.focus(); runtime.startNewRun(override,{tutorial}); return; }
+      beginAdventure(override, session, tutorial);
+    });
     mainMenuBtn.addEventListener("click", returnToMainMenu);
     // If the browser refuses to store the run, stay in the game rather than lose it.
     document.getElementById("saveExitBtn").addEventListener("click", () => {
-      if(!v2.saveRun()){showToast("저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.");return;}
-      returnToMainMenu({save:true});showToast("모험을 저장했어요. 첫 화면의 ‘이어하기’로 계속할 수 있어요.");
+      if(returnToMainMenu({save:true}))showToast("모험을 저장했어요. 첫 화면의 ‘이어하기’로 계속할 수 있어요.");
     });
     document.getElementById("continueBtn").addEventListener("click", () => {
       const save=v2.pendingSave();if(!save){v2.refreshContinue();return;}

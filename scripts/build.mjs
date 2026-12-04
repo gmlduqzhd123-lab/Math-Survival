@@ -25,6 +25,8 @@ for(const name of cssBundleOrder)fs.rmSync(path.join(dist,'src',name),{force:tru
 const files=fs.readdirSync(path.join(dist,'src'),{recursive:true}).map(f=>f.split(path.sep).join('/')).filter(f=>/\.(js|css)$/.test(f)).sort();
 const hash=crypto.createHash('sha256');
 hash.update(fs.readFileSync(path.join(dist,'index.html')));
+hash.update(fs.readFileSync(path.join(dist,'sw.js')));
+hash.update(fs.readFileSync(path.join(dist,'data/curriculum.json')));
 for(const file of files)hash.update(file).update(fs.readFileSync(path.join(dist,'src',file)));
 const revision=hash.digest('hex').slice(0,16);
 for(const file of files.filter(f=>f.endsWith('.js'))){
@@ -39,10 +41,17 @@ const htmlSrc=fs.readFileSync(html,'utf8')
  .replace(/((?:src|href)="\.\/[^"?]+\.(?:js|css))(?:\?[^" ]*)?"/g,`$1?v=${revision}"`);
 fs.writeFileSync(html,htmlSrc);
 const worker=path.join(dist,'sw.js');
+const workerSource=fs.readFileSync(worker,'utf8');
+const mediaHash=crypto.createHash('sha256');
+for(const [,asset] of workerSource.matchAll(/'\.\/(src\/(?:v3\/assets|assets\/(?:sprites|music))\/[^']+)'/g)){
+ mediaHash.update(asset).update(fs.readFileSync(path.join(dist,asset)));
+}
+const mediaRevision=mediaHash.digest('hex').slice(0,16);
 let bundledSW=false;
-const swSrc=fs.readFileSync(worker,'utf8')
+const swSrc=workerSource
  .replace(/([ \t]*)['"]\.\/src\/[^'"]+\.css['"],?\r?\n?/g,(_,indent)=>{if(bundledSW)return '';bundledSW=true;return `${indent}'./src/bundle.css',\n`;})
- .replace(/(\.\/[^'"?]+\.(?:js|css))(['"])/g,`$1?v=${revision}$2`).replace("startup-2'",`startup-2-${revision}'`);
+ .replace(/(\.\/[^'"?]+\.(?:js|css))(['"])/g,`$1?v=${revision}$2`)
+ .replace("startup-3'",`startup-3-${revision}'`).replace("assets-1'",`assets-${mediaRevision}'`);
 fs.writeFileSync(worker,swSrc);
 console.log('Runtime revision: '+revision);
 console.log('Static GitHub Pages files: '+dist);

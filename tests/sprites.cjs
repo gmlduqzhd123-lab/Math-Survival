@@ -37,7 +37,7 @@ const root=process.env.GAME_URL||'http://127.0.0.1:4173/Math-Survival/',out='tes
    assert.deepEqual(errors,[]);results.push({engine,width,height,pass:true,rendered:checked});console.log('PASS sprites '+engine+' '+width);await context.close();
   }
   // A missing image must leave a playable game with the original canvas fallback.
-  const context=await browser.newContext(),p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const context=await browser.newContext({serviceWorkers:'block'}),p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/assets/sprites/*.png',r=>r.abort());await p.goto(root+'?qa=1');await p.waitForFunction(()=>window.__game);await require('./home-settings.cjs')(p);await p.evaluate(()=>__game.sprites.ready);assert.equal((await p.evaluate(()=>__game.sprites.status())).failed.length,12);
   await p.locator('#startBtn').click();await p.waitForFunction(()=>__game.clock>100);assert(await p.evaluate(()=>__game.state.running));assert.deepEqual(errors,[]);await context.close();await browser.close();
  }

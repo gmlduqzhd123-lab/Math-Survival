@@ -19,6 +19,7 @@ function syncCanvasViewport() {
       const changed=v.width!==width||v.height!==height||v.dpr!==dpr;
       v.width=width;v.height=height;v.dpr=dpr;
       gameRuntime.v2?.playUI?.syncTopInset();
+      gameRuntime.v2?.playUI?.syncMiniMap?.();
       if(changed){gameRuntime.surface.width=Math.round(width*dpr);gameRuntime.surface.height=Math.round(height*dpr);
         // Resizing wipes the canvas. Repaint right away so the field never shows a blank frame
         // when the question bar appears or disappears (this was the full-screen flash).
@@ -75,7 +76,7 @@ function randomVisiblePoint() {
       return point;
     }
 
-function resetGame(resume) {
+function resetGame(resume, override, replaceSession, tutorial=false) {
       gameRuntime.state.missionDue = null;
       gameRuntime.clock = 0;
       Object.keys(gameRuntime.keys).forEach(k => gameRuntime.keys[k] = false);
@@ -190,8 +191,11 @@ function resetGame(resume) {
       gameRuntime.spawnItem(gameRuntime.player.x, gameRuntime.player.y + 170, "heart");
       gameRuntime.spawnItem(gameRuntime.player.x + 260, gameRuntime.player.y, "chest");
       gameRuntime.showToast(`${gameRuntime.state.map.name} 입장! 큰 맵을 돌아다니며 살아남으세요.`);
-      gameRuntime.v2.start(resume);
-      if(!resume)gameRuntime.tutorial?.start();else gameRuntime.tutorial?.stop(false);
+      gameRuntime.v2.start(resume, override, replaceSession);
+      if(!resume){
+        gameRuntime.tutorial?.start(tutorial);
+        if(gameRuntime.tutorial?.active){gameRuntime.v2.playUI.syncTopInset();gameRuntime.v2.playUI.syncMiniMap();gameRuntime.v2.reposition();}
+      }else gameRuntime.tutorial?.stop(false);
     }
 
 function update(dt, now) {
@@ -578,7 +582,10 @@ function quitGame() {
 
 function returnToMainMenu(options) {
       // Saving first ends the session without a result screen so the run can be continued.
-      if(gameRuntime.state.running){if(options?.save===true)gameRuntime.v2.suspend();else gameRuntime.v2.interrupt();}
+      if(gameRuntime.state.running){
+        if(options?.save===true){if(!gameRuntime.v2.suspend()){gameRuntime.showToast("저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.");return false;}}
+        else gameRuntime.v2.interrupt();
+      }
       gameRuntime.state.missionDue=null;
       gameRuntime.state.running = false;
       document.body.classList.remove("game-running");
@@ -616,6 +623,7 @@ function returnToMainMenu(options) {
       gameRuntime.showToast("메인 메뉴로 돌아왔습니다.");
       gameRuntime.updateWeaponInfo();
       gameRuntime.v2.refreshContinue();
+      return true;
     }
 return { gameNow, syncCanvasViewport, rand, randint, clamp, distance, worldToScreenX, worldToScreenY, isNearScreen, updateCamera, randomPointAroundPlayer, randomVisiblePoint, resetGame, update, loop, quitGame, returnToMainMenu };
 }

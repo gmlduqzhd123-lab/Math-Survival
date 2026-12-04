@@ -5,6 +5,8 @@ export function installInput(r) {
   const choicePanel = () => {
     const menu=document.getElementById('playMenu');
     if(menu?.open)return menu;
+    const newAdventure=document.getElementById('newAdventureDialog');
+    if(newAdventure?.open)return newAdventure;
     if(!r.state.running){
       const exit=document.getElementById('exitPanel');
       if(exit&&!exit.classList.contains('hidden'))return exit;
@@ -36,7 +38,7 @@ export function installInput(r) {
   function navigateChoice(panel,key){
     const buttons=choices(panel);if(!buttons.length)return;
     let index=buttons.indexOf(document.activeElement);
-    if(index<0){const preferred=panel.id==='startPanel'?'startBtn':panel.id==='gameOverPanel'?'restartBtn':'';(preferred&&buttons.find(button=>button.id===preferred)||buttons[0]).focus();return;}
+    if(index<0){const preferred=panel.id==='startPanel'?(document.getElementById('continueBox')?.hidden?'startBtn':'continueBtn'):panel.id==='gameOverPanel'?'restartBtn':'';(preferred&&buttons.find(button=>button.id===preferred)||buttons[0]).focus();return;}
     if(key==='enter'){buttons[index].click();return;}
     let next;
     if(key==='arrowleft'||key==='arrowright')next=buttons[(index+(key==='arrowright'?1:-1)+buttons.length)%buttons.length];

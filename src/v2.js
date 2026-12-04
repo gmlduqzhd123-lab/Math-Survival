@@ -12,9 +12,10 @@ import {analyzeMisconceptions,computeStreak,renderTrendSVG,renderMisconceptionRo
 import {generateProblem,equivalent} from './math-engine.js';
 import {CHARACTERS,WEAPONS,createCombatV2} from './combat-v2.js';
 import {summarize,downloadReview} from './learning.js';
-import {createStore} from './storage.js';
-import {createSaves,captureRun,applyRun,describe,slotFor,canResume} from './savegame.js';
+import {createStore,KEY as LEARNING_KEY,JOURNAL_PREFIX} from './storage.js';
+import {createSaves,captureRun,applyRun,describe,slotFor,canResume,SAVE_KEY} from './savegame.js';
 import {createMastery} from './mastery.js';
+import {makeReviewPlan,pickDueReview} from './focused-review.js';
 import {availableUnits,validateConfig} from './configuration.js';
 import {APP_VERSION,GENERATOR_VERSION} from './version.js';
 import {spriteMarkup,CHARACTER_GEAR,WEAPON_SPRITES} from './sprites.js';
@@ -34,7 +35,8 @@ function decorateSelects(){const root=$('startPanel');for(const select of root.q
 export function createV2(r,curriculum){
  const settings={reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,low:false,font:1,highContrast:false,haptic:true,autoRead:false,speechRate:0.9};
  const playUI=createPlayUI(r);
- const store=createStore(),saves=createSaves();let mastery=createMastery(store.data.mastery),lastAutosave=0;
+ const store=createStore(undefined,{levelsFor:id=>findUnitMeta(id)?.unit.supportedLevels}),saves=createSaves();
+ let mastery=createMastery(),lastAutosave=0,lastLearningCount=-1,expectedSave=null;
  let config={},student=null,recentTexts=[],answers=[],result=null,reviewTick=0,started=0,shown=0,sessionId='',finished=true,input=null,lastHud=-Infinity,notice='',syncCharacterChips=()=>{},syncMixedUnits=()=>{},mixedSelected=new Set();
  const popupResponse=createResponseTimer();let windowActive=true;
  const syncResponseVisibility=()=>popupResponse.setActive(!document.hidden&&windowActive);
@@ -76,7 +78,7 @@ export function createV2(r,curriculum){
   <details class="preferences"><summary>⚙️ 화면·접근성 설정</summary><div class="setupGrid"><label class="check"><input id="reducedMotion" type="checkbox">애니메이션 감소</label><label class="check"><input id="lowPower" type="checkbox">저사양 모드</label><label class="check"><input id="highContrast" type="checkbox">고대비 화면</label><label class="check"><input id="hapticFeedback" type="checkbox" checked>모바일 진동 피드백</label><label class="check"><input id="autoReadQuestion" type="checkbox">새 문제 자동 읽어 주기</label><label>문제 글자 크기<select id="fontSize"><option value="1">기본</option><option value="1.15">크게</option><option value="1.3">아주 크게</option></select></label><label>읽기 속도<select id="speechRate"><option value="0.75">천천히</option><option value="0.9" selected>보통</option><option value="1.1">빠르게</option></select></label></div></details><label id="bgmStyleField">배경 음악 종류<select id="bgmStyle"><option value="mp3" selected>기본 모험 음악</option><option value="world">월드별 6곡 멜로디</option></select></label><div id="historySummary" class="history"></div>`;
   for(const [id,map]of Object.entries(NEW_WORLDS)){const option=document.createElement('option');option.value=id;option.textContent=map.name;r.mapSelect.append(option);}layout();r.v3.mount();$('questionSub').insertAdjacentHTML('beforebegin','<div id="questionVisual" hidden></div>');syncUnits();restoreSettings();const qHint=document.createElement('button');qHint.type='button';qHint.id='quickHintBtn';qHint.className='quickHint';qHint.textContent='💡';qHint.title='힌트 보기';qHint.setAttribute('aria-label','문제 힌트 보기');qHint.addEventListener('pointerdown',e=>e.preventDefault());qHint.addEventListener('click',e=>{e.stopPropagation();r.v3.math.hint();qHint.blur();});$('questionText').before(qHint,readButton('readQuestion',()=>s.problem?.text,()=>settings.speechRate));document.getElementById('mathPopup')?.querySelector('h2')?.after(readButton('readPopupQuestion',()=>s.problem?.text,()=>settings.speechRate));r.v3.ui.render();decorateSelects();applySettings();r.setMuted(r.muted);
   const previews=document.createElement('div');previews.className='equipmentPreviews';previews.id='equipmentPreviews';$('v2Setup').querySelector('.setupGrid').after(previews);
-  const preview=()=>{const c=CHARACTERS[$('character').value],w=WEAPON_CATALOG[$('startingWeapon').value];previews.innerHTML=`<div class="equipmentPreview">${NEW_CHARACTERS[$('character').value]?`<img class="spriteIcon" src="${portraitURL($('character').value)}" alt="" width="64" height="64">`:spriteMarkup(CHARACTER_GEAR[$('character').value])}<div><small>캐릭터 장비</small><strong>${c.name}</strong><span>${c.description}</span></div></div><div class="equipmentPreview">${spriteMarkup(WEAPON_SPRITES[$('startingWeapon').value])}<div><small>시작 무기</small><strong>${w.name}</strong><span>${w.evolution}으로 성장해요</span></div></div>`;};
+  const preview=()=>{const c=CHARACTERS[$('character').value],w=WEAPON_CATALOG[$('startingWeapon').value];previews.innerHTML=`<div class="equipmentPreview">${NEW_CHARACTERS[$('character').value]?`<img class="spriteIcon" src="${portraitURL($('character').value)}" alt="" width="64" height="64" loading="lazy" decoding="async">`:spriteMarkup(CHARACTER_GEAR[$('character').value])}<div><small>캐릭터 장비</small><strong>${c.name}</strong><span>${c.description}</span></div></div><div class="equipmentPreview">${spriteMarkup(WEAPON_SPRITES[$('startingWeapon').value])}<div><small>시작 무기</small><strong>${w.name}</strong><span>${w.evolution}으로 성장해요</span></div></div>`;};
   $('character').addEventListener('change',()=>{const c=NEW_CHARACTERS[$('character').value];if(c)$('startingWeapon').value=c.weapon;refreshSelectLabels();});for(const id of ['character','startingWeapon'])$(id).addEventListener('change',preview);preview();
   const guide=document.createElement('div');guide.className='spriteGuide';guide.innerHTML=Object.values(r.itemTypes).filter(item=>item.sprite).map(item=>`<div>${spriteMarkup(item.sprite)}<strong>${item.name}</strong><small>${item.desc}</small></div>`).join('');$('tabContent2').append(guide);
   const tabBtns=[$('tabBtn1'),$('tabBtn2')],tabPanels=[$('tabContent1'),$('tabContent2')];
@@ -99,6 +101,11 @@ export function createV2(r,curriculum){
   playUI.mount();
   compactHome();
   refreshContinue();
+  history();
+  window.addEventListener('storage',e=>{
+   if(s.running||e.key&&e.key!==LEARNING_KEY&&e.key!==SAVE_KEY&&!e.key.startsWith(JOURNAL_PREFIX))return;
+   store.refresh();history();refreshContinue();
+  });
   let banner=$('appStatusBanner'),updatePending=false;
   if(!banner){banner=document.createElement('div');banner.id='appStatusBanner';banner.className='appStatusBanner';banner.setAttribute('role','status');banner.hidden=true;document.body.append(banner);}
   const syncBanner=()=>{
@@ -136,7 +143,7 @@ export function createV2(r,curriculum){
   recentBox.addEventListener('click',e=>{const btn=e.target.closest('[data-student-no]');if(!btn)return;$('studentNo').value=btn.dataset.studentNo;$('studentNo').dispatchEvent(new Event('change',{bubbles:true}));});
   cards.after(studentField,recentBox);
   try{const saved=JSON.parse(localStorage.getItem('math-survival-2.settings')||'{}');if(Number.isInteger(saved.studentNo)&&saved.studentNo>=1&&saved.studentNo<=99)$('studentNo').value=String(saved.studentNo);}catch{}
-  $('studentNo').addEventListener('change',()=>{if($('studentNo').value&&!readStudentNo())$('studentNo').value='';const no=readStudentNo();if(no)rememberStudent(no);else renderRecentStudents();saveSettings();refreshContinue();});
+  $('studentNo').addEventListener('change',()=>{if($('studentNo').value&&!readStudentNo())$('studentNo').value='';const no=readStudentNo();if(no)rememberStudent(no);else renderRecentStudents();saveSettings();refreshContinue();renderMastery();});
   renderRecentStudents();
   const resume=document.createElement('div');resume.id='continueBox';resume.hidden=true;resume.innerHTML='<button type="button" id="continueBtn">▶ 이어하기</button><p id="continueInfo"></p>';quick.append(resume);
  for(const id of ['startBtn','startupStatus','repairStartup','configErrors','growthError'])quick.append($(id));
@@ -186,7 +193,8 @@ export function createV2(r,curriculum){
     const kind=btn.dataset.preset;
     if(kind==='speed10'){$('mode').value='explore';$('target').value='10';$('limit').value='300';$('domain').value='all';syncUnits();}
     else if(kind==='weak15'){$('mode').value='explore';$('target').value='15';$('limit').value='0';
-      const weak=Object.entries(store.data.mastery||{}).map(([id,m])=>({id,due:Object.values(m.reviews||{}).filter(rv=>!rv.resolved).length})).filter(x=>findUnitMeta(x.id)).sort((a,b)=>b.due-a.due)[0];
+      store.refresh();
+      const weak=Object.entries(store.masteryFor(readStudentNo())).map(([id,m])=>({id,due:Object.values(m.reviews||{}).filter(rv=>!rv.resolved).length})).filter(x=>findUnitMeta(x.id)).sort((a,b)=>b.due-a.due)[0];
       if(weak){const meta=findUnitMeta(weak.id);$('grade').value=String(meta.grade);$('domain').value=meta.unit.domain;syncUnits();$('unit').value=meta.unit.id;}
     }else if(kind==='boss3'){$('mode').value='boss';$('questionMode').value='orbs';}
     $('mode').dispatchEvent(new Event('change',{bubbles:true}));validate();refreshSelectLabels();summary();
@@ -204,7 +212,7 @@ export function createV2(r,curriculum){
     const owned=r.v3.progress.data.characters,cur=$('character').value;
     charChips.innerHTML=Object.entries(CHARACTERS).map(([id,c])=>{
       const isOwned=owned.includes(id),active=id===cur,extra=NEW_CHARACTERS[id];
-      const art=extra?`<img class="charChipImg" src="${portraitURL(id)}" alt="">`:`<span class="charChipIcon" aria-hidden="true">${c.icon}</span>`;
+      const art=extra?`<img class="charChipImg" src="${portraitURL(id)}" alt="" loading="lazy" decoding="async">`:`<span class="charChipIcon" aria-hidden="true">${c.icon}</span>`;
       const meta=isOwned?(active?'선택됨':''):`🔒 ${extra?.unlock||''}G`;
       return `<button type="button" class="charChip${active?' on':''}${isOwned?'':' locked'}" data-char-chip="${id}" aria-pressed="${active}">${art}<span class="charChipName">${esc(c.name)}</span>${meta?`<small>${meta}</small>`:''}</button>`;
     }).join('');
@@ -247,9 +255,15 @@ export function createV2(r,curriculum){
  }
 
  function findUnitMeta(unitId){for(const g of curriculum.grades){const found=g.units.find(x=>x.id===unitId);if(found)return {grade:g.grade,unit:found};}return null;}
- function launchUnitPractice(unitId){const meta=findUnitMeta(unitId);if(!meta)return false;mixedSelected.clear();syncMixedUnits();$('grade').value=String(meta.grade);$('domain').value=meta.unit.domain;syncUnits();$('unit').value=meta.unit.id;syncLevels();$('mode').value='explore';$('mode').dispatchEvent(new Event('change',{bubbles:true}));validate();refreshSelectLabels();$('gameOverPanel').classList.add('hidden');$('startBtn').click();return true;}
- function renderMastery(){const box=$('masteryDashboard');if(!box)return;const entries=Object.entries(store.data.mastery||{}).filter(([id])=>findUnitMeta(id));
-  const records=store.data.records||[];
+ function launchUnitPractice(unitId){const meta=findUnitMeta(unitId);if(!meta)return false;mixedSelected.clear();syncMixedUnits();$('grade').value=String(meta.grade);$('domain').value=meta.unit.domain;syncUnits();$('unit').value=meta.unit.id;syncLevels();$('mode').value='explore';$('mode').dispatchEvent(new Event('change',{bubbles:true}));validate();refreshSelectLabels();r.startNewRun();return true;}
+ function launchFocusedReview(plan,grade){
+  const ids=new Set(plan.map(q=>q.unit)),unit=ids.size===1?findUnitMeta(plan[0].unit).unit:null;
+  const base=configFromUI();
+  delete base.mixedUnits;
+  r.startNewRun({...base,grade,domain:unit?.domain||'all',unit:unit?.id||'all',level:plan[0].level,mode:'explore',gameMode:'explore',limit:0,target:plan.length,questionMode:'orbs',reviewPlan:plan});
+ }
+ function renderMastery(){const box=$('masteryDashboard');if(!box)return;const no=readStudentNo(),entries=Object.entries(store.masteryFor(no)).filter(([id])=>findUnitMeta(id));
+  const records=store.data.records.filter(row=>(row.studentNo??null)===no);
   const streak=computeStreak(records);
   const trendSvg=renderTrendSVG(records);
   const overallMis=analyzeMisconceptions(records.flatMap(rec=>rec.answers||[]),3);
@@ -258,22 +272,38 @@ export function createV2(r,curriculum){
   const items=entries.map(([id,m])=>{const meta=findUnitMeta(id);const dueCount=Object.values(m.reviews||{}).filter(rv=>!rv.resolved).length;return {id,grade:meta.grade,name:meta.unit.name,level:m.level||1,dueCount};}).sort((a,b)=>b.dueCount-a.dueCount||a.grade-b.grade);
   box.innerHTML=trendHtml+(items.length?'<h3>📊 단원별 숙련도·약점 복습</h3><div class="masteryGrid">'+items.map(it=>'<div class="masteryCard"><div><strong>'+it.grade+'학년 · '+esc(it.name)+'</strong><small>현재 '+it.level+'단계'+(it.dueCount?' · 복습 대기 '+it.dueCount+'문항':' · 복습 완료')+'</small></div><button type="button" class="practiceUnitBtn" data-practice-unit="'+esc(it.id)+'">'+(it.dueCount?'🔁 복습하기':'▶ 연습하기')+'</button></div>').join('')+'</div>':'');
  }
- function history(){const rows=store.data.records,last=rows.at(-1);$('historySummary').textContent='저장된 모험 '+rows.length+'회'+(last?' · 최근 정답률 '+(last.accuracy==null?'응답 없음':last.accuracy+'%'):'')+' · '+(store.error||'실명 없이 이 브라우저에 저장됩니다.')+(store.data.quarantine.length?' · 손상 기록 '+store.data.quarantine.length+'개를 격리했습니다.':'');renderMastery();if($('historyList'))renderHistory();}
+ function history(){if(!s.running)mastery=createMastery(store.masteryFor(readStudentNo()));const {records:rows,quarantine}=store.data,last=rows.at(-1);$('historySummary').textContent='저장된 모험 '+rows.length+'회'+(last?' · 최근 정답률 '+(last.accuracy==null?'응답 없음':last.accuracy+'%'):'')+' · '+(store.error||'실명 없이 이 브라우저에 저장됩니다.')+(quarantine.length?' · 손상 기록 '+quarantine.length+'개를 격리했습니다.':'');renderMastery();if($('historyList'))renderHistory();}
  let historyCount=10,pendingRestore=null,pendingDelete=[],deleteEverything=false;
- function renderHistory(){$('historyList').innerHTML=store.data.records.slice(-historyCount).reverse().map(x=>'<label class="historyRow"><input type="checkbox" value="'+esc(x.sessionId)+'">'+esc(x.date.slice(0,16))+' · '+(x.studentNo?esc(x.studentNo)+'번 · ':'')+esc(x.config.grade)+'학년 · '+esc(({complete:'목표 달성',defeat:'모험 종료',quit:'직접 종료',interrupted:'중간에 나옴','time-limit':'시간 종료',checkpoint:'진행 중',legacy:'이전 기록'})[x.outcome]||'이전 기록')+' · '+(x.accuracy==null?'응답 없음':x.accuracy+'%')+'</label>').join('');$('moreHistory').hidden=historyCount>=store.data.records.length;}
+ function renderHistory(){const list=$('historyList'),checked=new Set([...list.querySelectorAll('input:checked')].map(el=>el.value)),rows=store.data.records;list.innerHTML=rows.slice(-historyCount).reverse().map(x=>'<label class="historyRow"><input type="checkbox" value="'+esc(x.sessionId)+'"'+(checked.has(x.sessionId)?' checked':'')+'>'+esc(x.date.slice(0,16))+' · '+(x.studentNo?esc(x.studentNo)+'번 · ':'')+esc(x.config.grade)+'학년 · '+esc(({complete:'목표 달성',defeat:'모험 종료',quit:'직접 종료',interrupted:'중간에 나옴','time-limit':'시간 종료',checkpoint:'진행 중',legacy:'이전 기록'})[x.outcome]||'이전 기록')+' · '+(x.accuracy==null?'응답 없음':x.accuracy+'%')+'</label>').join('');$('moreHistory').hidden=historyCount>=rows.length;}
  function downloadText(text,name){const url=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  function mountHistory(){renderHistory();$('masteryDashboard')?.addEventListener('click',e=>{const btn=e.target.closest('[data-practice-unit]');if(btn)launchUnitPractice(btn.dataset.practiceUnit);});$('moreHistory').onclick=()=>{historyCount+=10;renderHistory();};$('backupAll').onclick=()=>{const no=readStudentNo();downloadText(store.backup(),'math-survival-기록-'+(no?no+'번-':'')+new Date().toISOString().slice(0,10)+'.json');};$('restoreFile').onchange=async e=>{pendingRestore=null;$('applyRestore').hidden=true;try{const file=e.target.files[0];if(!file)return;if(file.size>10*1024*1024)throw Error('10MB 이하의 학습 기록 파일을 선택해 주세요.');pendingRestore=store.preview(await file.text());$('backupPreview').textContent='불러올 내용: 새 기록 '+pendingRestore.added+'개 · 이미 있는 기록 '+pendingRestore.duplicates+'개 · 복습 정보 포함. ‘확인한 학습 기록 추가하기’를 눌러야 저장됩니다.';$('applyRestore').hidden=false;}catch(err){$('backupPreview').textContent=err instanceof SyntaxError?'학습 기록 파일을 읽을 수 없어요. ‘모든 학습 기록 저장’으로 받은 파일을 선택해 주세요.':err.message;}};
-  $('applyRestore').onclick=()=>{if(!pendingRestore)return;const ok=store.restore(pendingRestore);mastery=createMastery(store.data.mastery);pendingRestore=null;$('applyRestore').hidden=true;$('backupPreview').textContent=ok?'학습 기록을 불러왔습니다.':store.error;history();};
-  const ask=(ids,all=false)=>{pendingDelete=ids;deleteEverything=all;$('deleteConfirm').hidden=!all&&!ids.length;};$('deleteAll').onclick=()=>ask(store.data.records.map(x=>x.sessionId),true);$('deleteSelected').onclick=()=>ask([...$('historyList').querySelectorAll('input:checked')].map(x=>x.value));$('cancelDelete').onclick=()=>{$('deleteConfirm').hidden=true;};$('confirmDelete').onclick=()=>{const ok=store.remove(pendingDelete,deleteEverything);mastery=createMastery(store.data.mastery);$('deleteConfirm').hidden=true;$('backupPreview').textContent=ok?'기록을 삭제했습니다.':store.error;history();};
+  $('applyRestore').onclick=()=>{if(!pendingRestore)return;const ok=store.restore(pendingRestore);pendingRestore=null;$('applyRestore').hidden=true;$('backupPreview').textContent=ok?'학습 기록을 불러왔습니다.':store.error;history();};
+  const ask=(ids,all=false)=>{pendingDelete=ids;deleteEverything=all;$('deleteConfirm').hidden=!all&&!ids.length;};$('deleteAll').onclick=()=>ask(store.data.records.map(x=>x.sessionId),true);$('deleteSelected').onclick=()=>ask([...$('historyList').querySelectorAll('input:checked')].map(x=>x.value));$('cancelDelete').onclick=()=>{$('deleteConfirm').hidden=true;};$('confirmDelete').onclick=()=>{const ok=store.remove(pendingDelete,deleteEverything);$('deleteConfirm').hidden=true;$('backupPreview').textContent=ok?'기록을 삭제했습니다.':store.error;history();};
  }
- function start(resume){playUI.close();popupResponse.reset();config=resume?structuredClone(resume.v2.config):configFromUI();student=resume?resume.v2.student:readStudentNo();recentTexts=[];answers=[];reviewTick=0;result=null;started=r.gameNow();sessionId=crypto.randomUUID();finished=false;lastHud=-Infinity;s.explanationPending=false;
+ function start(resume,override,replaceSession=null){playUI.close();popupResponse.reset();config=resume?structuredClone(resume.v2.config):override||configFromUI();student=resume?resume.v2.student:readStudentNo();recentTexts=[];answers=[];reviewTick=0;result=null;started=r.gameNow();sessionId=crypto.randomUUID();finished=false;lastHud=-Infinity;s.explanationPending=false;
+  store.refresh();mastery=createMastery(store.masteryFor(student));
+  expectedSave=resume?.v2.sessionId??replaceSession;
+  lastLearningCount=-1;
   s.kills=0;s.mode=config.mode;s.character=config.character;s.winTime=config.mode==='explore'&&config.limit>0?config.limit:Infinity;combat.reset();s.newWeapons[config.weapon]=1;
   if(!resume){const c=CHARACTERS[config.character];s.hp=s.maxHp=c.hp;r.player.speed=c.speed;s.attackPower=c.attack;s.fireRate=c.rate;if(config.character==='guardian')s.shield=2;r.v3.start(config);}else{r.v3.ui.reset();r.v3.math.start(config);}
   $('explanation').textContent='';$('continueQuestion').hidden=true;$('answerAccess').replaceChildren();$('pauseBtn').textContent='☰';$('pauseBtn').setAttribute('aria-pressed','false');$('assistLabel').hidden=true;saveSettings();r.setMuted(r.muted);r.syncCanvasViewport();r.updateCamera();
-  if(resume)restore(resume);else{saves.remove(slotFor(student));if(config.mode==='boss'){s.currentMapKey=r.mapSelect.value;r.spawnBoss();}r.spawnQuiz();}
-  lastAutosave=r.gameNow();checkpoint();saveRun();
+  if(resume)restore(resume);else{if(config.mode==='boss'){s.currentMapKey=r.mapSelect.value;r.spawnBoss();}r.spawnQuiz();}
+  lastAutosave=r.gameNow();saveRun();
  }
- function saveRun(){if(!s.running||finished||s.hp<=0)return false;try{if(!checkpoint())return false;return saves.put(slotFor(student),captureRun(r,{config,student,answers,sessionId,started,shown,reviewTick,recentTexts,response:popupResponse.save()}));}catch{return false;}}
+ function saveRun(){
+  if(!s.running||finished||s.hp<=0)return false;
+  let saved=false;
+  try{
+   if(checkpoint())saved=saves.put(slotFor(student),captureRun(r,{config,student,answers,sessionId,started,shown,reviewTick,recentTexts,response:popupResponse.save()}),expectedSave);
+  }catch{}
+  if(saved){
+   if(expectedSave&&expectedSave!==sessionId)store.closeCheckpoint(expectedSave);
+   expectedSave=sessionId;
+  }
+  const status=$('runSaveStatus');
+  if(status){status.hidden=saved;status.textContent=saved?'':'이 모험을 저장하지 못했어요. 저장 공간이나 다른 탭을 확인해 주세요.';}
+  return saved;
+ }
  function restore(save){
   ({answers,sessionId,started,reviewTick,recentTexts}=structuredClone(save.v2));recentTexts??=[];applyRun(r,structuredClone(save));r.v3.math.ledger.ids=new Set(answers.map(a=>a.instanceId));
   if(save.detailVersion===2){
@@ -288,18 +318,27 @@ export function createV2(r,curriculum){
   if(s.levelUpQueue>0&&!s.mathPopup&&config.mode!=='explore')r.openLevelUpPanel(s.upgradeTitles);
   playUI.sync();r.syncCanvasViewport();r.updateCamera();reposition();r.updateWeaponInfo();r.updateMissionUI();r.showToast('저장한 모험을 이어서 시작해요!');
  }
- function pendingSave(){const save=saves.get(slotFor(readStudentNo()));if(!save)return null;const cfg=save.v2?.config;
+ function pendingSave(){const save=saves.get(slotFor(readStudentNo()));if(!save)return null;store.refresh();const cfg=save.v2?.config;
   if(!cfg||validateConfig(cfg,curriculum).length||!r.v3.progress.data.characters.includes(cfg.character)||!r.v3.progress.data.pets.includes(cfg.pet)||!r.MAPS[save.state.currentMapKey]||!WEAPON_CATALOG[cfg.weapon]||save.items.some(item=>!Object.hasOwn(r.itemTypes,item.type))||!canResume(save,store.data,r.v3.progress.data))return null;
   return save;
  }
- function refreshContinue(){const box=$('continueBox');if(!box)return;const save=pendingSave();box.hidden=!save;if(!save)return;const d=describe(save),mode=$('mode').querySelector('option[value="'+save.v2.config.gameMode+'"]')?.textContent.split(' · ')[0]||'',charName=CHARACTERS[d.character]?.name||'',mapName=r.MAPS[d.map]?.name||'';$('continueInfo').textContent=[save.v2.student?save.v2.student+'번':'',d.grade,mode,charName,mapName,d.level,'체력 '+d.hp,d.time+' 진행',d.saved?d.saved+' 저장':''].filter(Boolean).join(' · ')+' · 5초마다 자동 저장 · 새로 시작하면 이 모험을 바꿔요.';}
+ function refreshContinue(){const box=$('continueBox');if(!box)return;const save=pendingSave(),start=$('startBtn');box.hidden=!save;start.classList.toggle('with-saved-run',!!save);start.textContent=save?'새 모험 시작':'▶ 모험 시작';if(!save)return;const d=describe(save),mode=save.v2.config.reviewPlan?'틀린 유형 연습':$('mode').querySelector('option[value="'+save.v2.config.gameMode+'"]')?.textContent.split(' · ')[0]||'',charName=CHARACTERS[d.character]?.name||'',mapName=r.MAPS[d.map]?.name||'';$('continueInfo').textContent=[save.v2.student?save.v2.student+'번':'',d.grade,mode,charName,mapName,d.level,'체력 '+d.hp,d.time+' 진행',d.saved?d.saved+' 저장':''].filter(Boolean).join(' · ');}
  // Leave for the main menu but keep the run to continue later. The learning record so far is kept as well.
- function suspend(){cancelSpeech();if(!s.running||finished)return false;const ok=saveRun();playUI.close();r.v3.math.hide();r.v3.content.closeShop();clearInput();finished=true;$('answerAccess').replaceChildren();$('continueQuestion').hidden=true;$('bossHUD').hidden=true;if(answers.length)store.save(snapshot('interrupted','저장하고 나가기'),mastery.units);else store.discardCheckpoint();history();return ok;}
- function makeProblem(){let units=availableUnits(config,curriculum);if(Array.isArray(config.mixedUnits)&&config.mixedUnits.length>=2){const pool=curriculum.grades.flatMap(g=>g.units).filter(u=>config.mixedUnits.includes(u.id));if(pool.length)units=pool;}const u=units[Math.floor(Math.random()*units.length)];reviewTick++;const rev=reviewTick%3===0?mastery.due(u.id):null;const level=rev?rev.level:mastery.level(u.id,config.level,config.auto,u.supportedLevels);let p;
-  for(let tries=0;tries<60;tries++){p=generateProblem({...config,unit:u.id,level,...(config.gameMode==='daily'?{seed:s.dailySeed+reviewTick}: {})},curriculum);const fresh=config.gameMode==='daily'||tries>=20||!recentTexts.includes(p.text);if(fresh&&(!rev||p.conceptId!==rev.lastConcept&&!rev.successConcepts.includes(p.conceptId)&&p.operands.join(':')!==rev.operands.join(':')))break;}
+ function suspend(){if(!s.running||finished||!saveRun())return false;cancelSpeech();playUI.close();r.v3.math.hide();r.v3.content.closeShop();clearInput();finished=true;$('answerAccess').replaceChildren();$('continueQuestion').hidden=true;$('bossHUD').hidden=true;if(answers.length)store.save(snapshot('interrupted','저장하고 나가기'));else store.discardCheckpoint(sessionId);history();return true;}
+ function makeProblem(){
+  const planned=config.reviewPlan?.[answers.length];
+  if(planned){const problem=generateProblem({...config,...planned,reviewVariant:true},curriculum);problem.review=true;problem.reviewKey=planned.reviewKey;return problem;}
+  let units=availableUnits(config,curriculum);
+  if(Array.isArray(config.mixedUnits)&&config.mixedUnits.length>=2){const pool=curriculum.grades.flatMap(g=>g.units).filter(u=>config.mixedUnits.includes(u.id));if(pool.length)units=pool;}
+  reviewTick++;
+  const rev=reviewTick%3===0?pickDueReview(units,mastery):null;
+  const u=rev?units.find(unit=>unit.id===rev.unit):units[Math.floor(Math.random()*units.length)];
+  const level=rev?rev.level:mastery.level(u.id,config.level,config.auto,u.supportedLevels);let p;
+  const freshReview=()=>rev&&p.conceptId!==rev.lastConcept&&!rev.successConcepts.includes(p.conceptId)&&p.operands.join(':')!==rev.operands.join(':');
+  for(let tries=0;tries<60;tries++){p=generateProblem({...config,unit:u.id,level,...(config.gameMode==='daily'?{seed:(s.dailySeed+reviewTick+tries*101)>>>0}: {})},curriculum);const fresh=config.gameMode==='daily'||tries>=20||!recentTexts.includes(p.text);if(fresh&&(!rev||freshReview()))break;}
   // Avoid showing the same question again within the last few questions.
   recentTexts.push(p.text);if(recentTexts.length>6)recentTexts.shift();
-  if(rev&&p.conceptId!==rev.lastConcept&&p.operands.join(':')!==rev.operands.join(':')){p.review=true;p.reviewKey=rev.key;if(p.options.indexOf(p.answer)===rev.lastAnswerIndex){p.options.push(p.options.shift());p.optionMisconceptions.push(p.optionMisconceptions.shift());}}else p.review=false;return p;
+  if(freshReview()){p.review=true;p.reviewKey=rev.key;if(p.options.indexOf(p.answer)===rev.lastAnswerIndex){p.options.push(p.options.shift());p.optionMisconceptions.push(p.optionMisconceptions.shift());}}else p.review=false;return p;
  }
  // Flag each new question with a badge and a brief highlight, and announce it to screen readers.
  let cueTimer=0;
@@ -311,12 +350,33 @@ export function createV2(r,curriculum){
  }
  function orbPositions(){const top=r.viewport.top||0,viewHeight=Math.max(80,r.canvas.height-top-(document.body.classList.contains('mobile-play')?$('touchControls').offsetHeight+20+Number.parseFloat(getComputedStyle($('playfield')).getPropertyValue('--control-lift')||0):0));const radius=Math.min(38,viewHeight/5),padY=radius+4,padX=Math.max(radius+4,46),rows=viewHeight<150?2:3,points=[],canvasBox=game.getBoundingClientRect(),label=r.areaLabelBox||{y:r.canvas.width<600?68:12,w:268},labelY=label.y;
   // Orbs over a rock or pond are a last resort (covered 3), since they could not be reached.
-  // Keep orbs clear of the map button, the area name label and (on touch screens) the minimap, which is drawn over them, and the thumb zones above the joystick and dash button.
-  const keepClear=[$('mapToggle').getBoundingClientRect(),{left:canvasBox.left,right:canvasBox.left+label.w+12,top:canvasBox.top+labelY-4,bottom:canvasBox.top+labelY+38}];const mobile=document.body.classList.contains('mobile-play');if(mobile)for(const id of ['joystickZone','dashBtn']){const b=$(id).getBoundingClientRect();if(b.width)keepClear.push({left:b.left-24,right:b.right+24,top:b.top-70,bottom:b.bottom});}const m=mobile&&r.miniMapRect(),miniBox=m&&{left:canvasBox.left+m.x,right:canvasBox.left+m.x+m.w,top:canvasBox.top+m.y,bottom:canvasBox.top+m.y+m.h};
-  for(let y=0;y<rows;y++)for(let x=0;x<6;x++){const point={x:s.cameraX+padX+(r.canvas.width-2*padX)*x/5,y:s.cameraY+top+padY+(viewHeight-2*padY)*y/(rows-1)};const px=point.x-s.cameraX+canvasBox.left,py=point.y-s.cameraY+canvasBox.top;const hits=box=>px+radius>box.left&&px-radius<box.right&&py+radius>box.top&&py-radius<box.bottom,covered=hits(keepClear[0])||miniBox&&hits(miniBox)?2:keepClear.slice(1).some(hits)?1:0;if(r.distance(point,r.player)>radius+r.player.r+16){const blocked=r.v3.world.blocked(point.x,point.y,radius+8);if(blocked){const fix={...point,r:radius+8};r.v3.world.constrain(fix);point.x=fix.x;point.y=fix.y;}points.push({point,covered:blocked?3:covered});}}points.sort((a,b)=>a.covered-b.covered||r.distance(b.point,r.player)-r.distance(a.point,r.player));const chosen=[];for(const {point} of points){if(chosen.every(p=>r.distance(p,point)>radius*2+5))chosen.push(point);if(chosen.length===4)break;}return chosen.map(point=>({...point,r:radius}));}
+  // Keep orbs clear of the minimap, its controls, the area label and the mobile thumb zones.
+  const keepClear=[$('mapToggle').getBoundingClientRect(),{left:canvasBox.left,right:canvasBox.left+label.w+12,top:canvasBox.top+labelY-4,bottom:canvasBox.top+labelY+38}];const mobile=document.body.classList.contains('mobile-play');if(mobile)for(const id of ['joystickZone','dashBtn']){const b=$(id).getBoundingClientRect();if(b.width)keepClear.push({left:b.left-24,right:b.right+24,top:b.top-70,bottom:b.bottom});}const m=r.miniMapRect(),miniBox=m&&{left:canvasBox.left+m.x,right:canvasBox.left+m.x+m.w,top:canvasBox.top+m.y-(mobile?0:18),bottom:canvasBox.top+m.y+m.h+(mobile?18:0)};
+  const left=s.cameraX+padX,right=s.cameraX+r.canvas.width-padX,upper=s.cameraY+top+padY,lower=s.cameraY+top+viewHeight-padY;
+  for(let y=0;y<rows;y++)for(let x=0;x<6;x++){
+   let point={x:left+(right-left)*x/5,y:upper+(lower-upper)*y/(rows-1)};
+   let blocked=r.v3.world.blocked(point.x,point.y,radius+8);
+   if(blocked){
+    const fix={...point,r:radius+8};r.v3.world.constrain(fix);
+    if(fix.x>=left&&fix.x<=right&&fix.y>=upper&&fix.y<=lower&&!r.v3.world.blocked(fix.x,fix.y,radius+8)){point={x:fix.x,y:fix.y};blocked=false;}
+   }
+   if(r.distance(point,r.player)<=radius+r.player.r+16)continue;
+   const px=point.x-s.cameraX+canvasBox.left,py=point.y-s.cameraY+canvasBox.top;
+   const hits=box=>px+radius>box.left&&px-radius<box.right&&py+radius>box.top&&py-radius<box.bottom;
+   const covered=hits(keepClear[0])||miniBox&&hits(miniBox)?2:keepClear.slice(1).some(hits)?1:0;
+   points.push({point,covered:blocked?3:covered});
+  }
+  points.sort((a,b)=>a.covered-b.covered||r.distance(b.point,r.player)-r.distance(a.point,r.player));const chosen=[];for(const {point} of points){if(chosen.every(p=>r.distance(p,point)>radius*2+5))chosen.push(point);if(chosen.length===4)break;}return chosen.map(point=>({...point,r:radius}));}
  function reposition(){if(!s.quizActive)return;const points=orbPositions();r.answerOrbs.forEach((o,i)=>Object.assign(o,points[i]));}
  function snapshot(outcome,reason){return {...summarize(s,answers,config),...(student?{studentNo:student}:{}),sessionId,appVersion:APP_VERSION,curriculumVersion:curriculum.curriculumVersion,generatorVersion:GENERATOR_VERSION,outcome,resultReason:reason,actualLevels:Object.fromEntries([...new Set(answers.map(x=>x.unit))].map(id=>[id,[...new Set(answers.filter(x=>x.unit===id).map(x=>x.level))]]))};}
- function checkpoint(){return store.checkpoint(snapshot('checkpoint','응답마다 저장'),mastery.units);}
+ function checkpoint(){
+  if(!answers.length)return true;
+  if(lastLearningCount===answers.length)return true;
+  if(!store.checkpoint(snapshot('checkpoint','응답마다 저장')))return false;
+  lastLearningCount=answers.length;
+  mastery=createMastery(store.masteryFor(student));
+  return true;
+ }
  function tick(dt,now){r.v3.tick(dt,now);if(now-lastAutosave>5000){lastAutosave=now;queueMicrotask(saveRun);}combat.tick(now);if(s.quizActive&&now<s.hintUntil)s.problem.hintUsed=true;
   if(config.mode==='boss'&&!r.enemies.some(e=>e.boss)){if(s.bossKills>=3){const crown=r.items.find(i=>i.type==='bossTreasure');if(!crown||now-crown.born>10000){r.endGame(true);return;}}else{const order=['forest','desert','library','ocean','clockwork','sky'],key=order[(order.indexOf(r.mapSelect.value)+s.bossKills)%order.length];s.currentMapKey=key;s.map=r.MAPS[key];s.worldW=s.map.worldW;s.worldH=s.map.worldH;r.makeDecorations();r.spawnBoss();}}
   if(now-lastHud<200)return;lastHud=now;playUI.sync();$('skillBtn').disabled=now<s.skillReady;$('skillBtn').textContent=now<s.skillReady?'스킬 '+Math.ceil((s.skillReady-now)/1000)+'초':'특수 스킬 E';$('playSound').textContent=r.muted?'🔇 소리':'🔊 소리';
@@ -326,10 +386,10 @@ export function createV2(r,curriculum){
  function draw(now){combat.draw(now);r.v3.draw(now);}
  function clearInput(){input?.clear();}
  function pause(){if(!s.running||s.mathPopup||s.merchantOpen)return;if(s.levelUpPending||s.explanationPending){if(playUI.isOpen)playUI.close();else playUI.pauseChanged();return;}if(s.paused&&!playUI.isOpen){playUI.pauseChanged();return;}s.paused=!s.paused;if(s.paused){cancelSpeech();clearInput();saveRun();}playUI.pauseChanged();$('pauseBtn').textContent='☰';$('pauseBtn').setAttribute('aria-pressed',String(s.paused));}
- function finish(won,quit,outcomeOverride){if(finished)return;finished=true;cancelSpeech();saves.remove(slotFor(student));playUI.close();r.v3.math.hide();clearInput();$('answerAccess').replaceChildren();$('continueQuestion').hidden=true;$('bossHUD').hidden=true;
+ function finish(won,quit,outcomeOverride){if(finished)return;finished=true;cancelSpeech();saves.remove(slotFor(student),sessionId);playUI.close();r.v3.math.hide();clearInput();$('answerAccess').replaceChildren();$('continueQuestion').hidden=true;$('bossHUD').hidden=true;
   const outcome=outcomeOverride||(quit?'quit':s.hp<=0?'defeat':config.mode==='explore'&&answers.length<config.target||config.mode==='boss'&&s.bossKills<3?'time-limit':won?'complete':'defeat');
-  const titles={interrupted:'메뉴로 이동 · 기록 저장',quit:'게임 종료',defeat:'전투 종료', 'time-limit':'제한 시간 종료',complete:config.mode==='explore'?'목표 문항 완료':config.mode==='boss'?'보스 3연전 완료':'생존 완료'};
-  r.v3.finish(outcome);result=snapshot(outcome,titles[outcome]);const saved=store.save(result,mastery.units);history();$('resultTitle').textContent=titles[outcome];$('resultText').textContent=(student?studentTag(student)+' · ':'')+(config.mode==='explore'?'수학 탐험 '+answers.length+'/'+config.target+'문항 · 정답률 '+(result.accuracy==null?'응답 없음':result.accuracy+'%'):config.mode==='boss'?'보스 챌린지 '+s.bossKills+'/3 처치':s.map.name+' · '+result.survivalSeconds+'초 생존');
+  const titles={interrupted:'메뉴로 이동 · 기록 저장',quit:'게임 종료',defeat:'전투 종료', 'time-limit':'제한 시간 종료',complete:config.reviewPlan?'틀린 유형 연습 완료':config.mode==='explore'?'목표 문항 완료':config.mode==='boss'?'보스 3연전 완료':'생존 완료'};
+  r.v3.finish(outcome);result=snapshot(outcome,titles[outcome]);const saved=store.save(result);history();$('resultTitle').textContent=titles[outcome];$('resultText').textContent=(student?studentTag(student)+' · ':'')+(config.mode==='explore'?(config.reviewPlan?'오답 연습 ':'수학 탐험 ')+answers.length+'/'+config.target+'문항 · 정답률 '+(result.accuracy==null?'응답 없음':result.accuracy+'%'):config.mode==='boss'?'보스 챌린지 '+s.bossKills+'/3 처치':s.map.name+' · '+result.survivalSeconds+'초 생존');
   const settle=r.v3.progress.lastSettlement;
   const rewardHtml=(settle&&settle.runId===r.v3.runId&&(settle.totalGold>0||settle.newlyUnlocked.length))?'<div class="rewardBanner"><div>🪙 이번 모험 획득 골드 +'+settle.totalGold+'G'+(settle.achievementGold?' (업적 보너스 +'+settle.achievementGold+'G 포함)':'')+'</div>'+(settle.newlyUnlocked.length?'<div class="rewardBadges">'+settle.newlyUnlocked.map(a=>'<span class="achBadge">🏆 '+esc(a.name)+' (+'+a.reward+'G)</span>').join('')+'</div>':'')+'</div>':'';
   $('exportCSV').disabled=!result.reviewProblems.length;
@@ -338,16 +398,17 @@ export function createV2(r,curriculum){
   const unitBars=Object.entries(result.units).map(([id,u])=>{const pct=u.total?Math.round(100*u.correct/u.total):0;return '<div class="domainResult"><span>'+esc(unitName(id))+' · '+u.correct+'/'+u.total+' ('+pct+'%)</span><progress value="'+u.correct+'" max="'+u.total+'"></progress></div>';}).join('');
   let topWrongUnit=null,topWrongCount=0;
   for(const w of result.reviewProblems){const c=(result.units[w.unit]?.total||0)-(result.units[w.unit]?.correct||0);if(c>=topWrongCount){topWrongCount=c;topWrongUnit=w.unit;}}
-  const retryBtn=topWrongUnit?'<button type="button" id="retryWrongBtn" class="retryWrongBtn">🔁 '+esc(unitName(topWrongUnit))+' 다시 연습하기</button>':'';
+  const plan=makeReviewPlan(result,curriculum),reviewGrade=config.grade;
+  const retryBtn=topWrongUnit?'<button type="button" id="retryWrongBtn" class="retryWrongBtn">🔁 '+(plan.length?'틀린 유형 '+plan.length+'문제 다시 풀기':esc(unitName(topWrongUnit))+' 다시 연습하기')+'</button>':'';
   const misList=analyzeMisconceptions(answers,3);
   const misHtml=misList.length?'<div class="misconceptionBox"><h3>🔍 자주 하는 실수 진단</h3>'+renderMisconceptionRows(misList)+'</div>':'';
   $('learningReport').innerHTML='<h2>이번 모험의 수학 기록</h2>'+rewardHtml+'<p>처음 본 문제 '+(result.newAccuracy==null?'없음':result.newAccuracy+'% 맞힘')+' · 다시 푼 문제 '+(result.reviewAccuracy==null?'없음':result.reviewAccuracy+'% 맞힘')+' · 힌트 '+result.hintCount+'번</p><h3>단원별로 맞힌 문제</h3>'+unitBars+retryBtn+misHtml+(result.reviewProblems.length?'<h3>틀린 문제 다시 보기</h3>':'')+result.reviewProblems.map(w=>'<div class="reviewRow"><strong>'+esc(w.text)+'</strong><p>내 답 '+esc(w.selected)+' → 정답 '+esc(w.answer)+'</p><small>'+esc(w.explain)+'</small></div>').join('')+(answers.length===0?'<p>이번에는 푼 문제가 없어요. 다음에는 정답 구슬을 찾아가 봐요!</p>':result.wrong===0?'<p>🎉 이번에 푼 문제를 모두 맞혔어요!</p>':'')+'<p role="status">'+(saved?'이 브라우저에 기록을 저장했습니다.':esc(store.error)+(result.reviewProblems.length?' 틀린 문제와 해설은 아래 버튼으로 저장할 수 있어요.':''))+'</p>';
   const retryEl=$('retryWrongBtn');
   if(retryEl&&topWrongUnit){
-   retryEl.onclick=()=>launchUnitPractice(topWrongUnit);
+   retryEl.onclick=()=>plan.length?launchFocusedReview(plan,reviewGrade):launchUnitPractice(topWrongUnit);
   }
  }
- function interrupt(){cancelSpeech();playUI.close();r.v3.math.hide();if(answers.length)finish(false,false,'interrupted');else{finished=true;saves.remove(slotFor(student));r.v3.finish('interrupted');clearInput();store.discardCheckpoint();}}
+ function interrupt(){cancelSpeech();playUI.close();r.v3.math.hide();if(answers.length)finish(false,false,'interrupted');else{finished=true;saves.remove(slotFor(student),sessionId);r.v3.finish('interrupted');clearInput();store.discardCheckpoint(sessionId);}}
  function afterAnswer(){queueMicrotask(saveRun);playUI.sync();r.v3.modes.answer();checkpoint();if(r.v3.math.afterAnswer())return;if(s.hp<=0){r.endGame(false);return;}if(config.mode==='explore'){s.explanationPending=true;s.paused=true;clearInput();$('continueQuestion').hidden=false;$('continueQuestion').focus();}}
- return {settings,playUI,mount,start,validate,saveRun,suspend,pendingSave,refreshContinue,persistSound:saveSettings,vibrate,setInput(x){input=x;},clearInput,makeProblem,present,record,orbPositions,reposition,tick,draw,pause,finish,interrupt,afterAnswer,syncCharacterChips:()=>syncCharacterChips(),upgrades:()=>[...r.v3.weapons.filterLegacy(combat.upgrades().map(o=>({...o,slot:Object.keys(WEAPONS).find(id=>o.title.startsWith(WEAPONS[id].name))}))),...r.v3.weapons.upgrades()],isCorrect:equivalent,combat,get quizInterval(){return 30000;},get config(){return config;},get answers(){return answers;},get result(){return result;},get store(){return store;},get mastery(){return mastery;}};
+ return {settings,playUI,mount,start,validate,saveRun,suspend,pendingSave,refreshContinue,savedSession:()=>saves.get(slotFor(readStudentNo()))?.v2.sessionId??null,persistSound:saveSettings,vibrate,setInput(x){input=x;},clearInput,makeProblem,present,record,orbPositions,reposition,tick,draw,pause,finish,interrupt,afterAnswer,syncCharacterChips:()=>syncCharacterChips(),upgrades:()=>[...r.v3.weapons.filterLegacy(combat.upgrades().map(o=>({...o,slot:Object.keys(WEAPONS).find(id=>o.title.startsWith(WEAPONS[id].name))}))),...r.v3.weapons.upgrades()],isCorrect:equivalent,combat,get quizInterval(){return 30000;},get config(){return config;},get answers(){return answers;},get result(){return result;},get store(){return store;},get mastery(){return mastery;}};
 }

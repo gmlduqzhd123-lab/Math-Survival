@@ -80,15 +80,18 @@ function playTone(freq, duration = 0.08, type = "sine", volume = 0.25, target = 
       osc.stop(now + duration + 0.03);
     }
 
+function startWorldMusic() {
+      gameRuntime.worldSynth??=createWorldSynth(gameRuntime.audioCtx,gameRuntime.musicGain,()=>(gameRuntime.state?.running?gameRuntime.state.currentMapKey:gameRuntime.mapSelect?.value)||gameRuntime.state?.currentMapKey||'forest',()=>!!gameRuntime.muted);
+      gameRuntime.worldSynth.start();
+    }
+
 function startPersistentMusic() {
       if(!gameRuntime.audioReady)return;
       if(gameRuntime.bgmStyle==='world'){
         if(gameRuntime.mp3Gain)gameRuntime.mp3Gain.gain.value=0;
-        gameRuntime.worldSynth??=createWorldSynth(gameRuntime.audioCtx,gameRuntime.musicGain,()=>(gameRuntime.state?.running?gameRuntime.state.currentMapKey:gameRuntime.mapSelect?.value)||gameRuntime.state?.currentMapKey||'forest',()=>!!gameRuntime.muted);
-        gameRuntime.worldSynth.start();
+        startWorldMusic();
         return;
       }
-      gameRuntime.worldSynth?.stop?.();
       if(!gameRuntime.mp3Gain&&gameRuntime.audioCtx.createGain){
         gameRuntime.mp3Gain=gameRuntime.audioCtx.createGain();
         gameRuntime.mp3Gain.gain.value=1;
@@ -97,7 +100,15 @@ function startPersistentMusic() {
         gameRuntime.mp3Gain.gain.value=1;
       }
       gameRuntime.musicTimer??=createBGM(gameRuntime.audioCtx,gameRuntime.mp3Gain||gameRuntime.musicGain,new URL('./assets/music/math-survival-bgm.mp3',import.meta.url));
-      gameRuntime.musicTimer.start();
+      const music=gameRuntime.musicTimer;
+      if(music.status==='playing'){gameRuntime.worldSynth?.stop();return;}
+      if(music.status==='loading')return;
+      if(music.status==='error'&&navigator.onLine===false){startWorldMusic();return;}
+      music.start().then(()=>{
+        if(gameRuntime.musicTimer!==music||gameRuntime.bgmStyle==='world')return;
+        if(music.status==='playing')gameRuntime.worldSynth?.stop();
+        else startWorldMusic();
+      });
     }
 
 function setBGMStyle(style) {

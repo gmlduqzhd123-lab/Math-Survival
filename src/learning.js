@@ -1,7 +1,7 @@
 import {createStore,KEY} from './storage.js';
 export const STORAGE_KEY=KEY;
 export function readRecords(storage){return createStore(storage).data.records;}
-export function saveRecord(record,storage){const store=createStore(storage);return store.save(record,store.data.mastery);}
+export function saveRecord(record,storage){return createStore(storage).save(record);}
 export function summarize(state,answers,config){
  const domains={};for(const row of answers){const d=domains[row.domain]??={correct:0,total:0};d.total++;if(row.correct)d.correct++;}
  for(const d of Object.values(domains))d.accuracy=Math.round(d.correct/d.total*100);

@@ -474,7 +474,9 @@ function miniMapRect() {
       // Same 4:3 shape as the world, about 30% of the play area wide.
       const top = document.body.classList.contains('mobile-play');
       const h = Math.min(180, gameRuntime.canvas.width*.3*.75, gameRuntime.canvas.height*.3), w = h/.75;
-      return {x:gameRuntime.canvas.width - w - (top?10:16), y:top?(gameRuntime.viewport.top||0)+10:gameRuntime.canvas.height - h - 16, w, h};
+      const {top:inset=0,coachBottom=0}=gameRuntime.viewport;
+      const underCoach=coachBottom&&coachBottom+h+68<gameRuntime.canvas.height?coachBottom+6:0;
+      return {x:gameRuntime.canvas.width - w - (top?10:16),y:top?Math.max(inset+10,underCoach):gameRuntime.canvas.height-h-16,w,h};
     }
 
 function drawMiniMap() {
@@ -858,13 +860,14 @@ function draw() {
           if (ctx.roundRect) ctx.roundRect(x, y, w, h, rad);
           else ctx.rect(x, y, w, h);
         };
-        const drawOffscreenMarker = (wx, wy, label, fill, stroke) => {
+        const drawOffscreenMarker = (wx, wy, label, fill, stroke, orbRadius = 0) => {
           const sx = gameRuntime.worldToScreenX(wx), sy = gameRuntime.worldToScreenY(wy);
+          const {width, height} = gameRuntime.canvas;
           const top = (gameRuntime.viewport.top || 0) + 18;
           const bottomPad = document.body.classList.contains('mobile-play') ? 82 : 18;
-          const maxY = gameRuntime.canvas.height - bottomPad, maxX = gameRuntime.canvas.width - 18;
-          if (sx >= 0 && sx <= gameRuntime.canvas.width && sy >= top - 18 && sy <= gameRuntime.canvas.height) return;
-          const cx = gameRuntime.canvas.width / 2, cy = (top + maxY) / 2;
+          const maxY = height - bottomPad, maxX = width - 18;
+          if (sx + orbRadius >= 0 && sx - orbRadius <= width && sy + orbRadius >= (orbRadius ? 0 : top - 18) && sy - orbRadius <= height) return;
+          const cx = width / 2, cy = (top + maxY) / 2;
           const ang = Math.atan2(sy - cy, sx - cx);
           const mx = gameRuntime.clamp(sx, 24, maxX - 6), my = gameRuntime.clamp(sy, top + 6, maxY - 6);
           ctx.save();
@@ -880,28 +883,32 @@ function draw() {
           ctx.fill();
           ctx.stroke();
           ctx.restore();
+          ctx.restore();
           if (label) {
-            ctx.font = "800 12px Pretendard Variable, Malgun Gothic, sans-serif";
-            const tw = ctx.measureText(label).width;
-            const lx = mx > gameRuntime.canvas.width * 0.72 ? -tw - 22 : mx < gameRuntime.canvas.width * 0.28 ? 14 : -tw / 2 - 6;
-            const ly = my > maxY - 26 ? -26 : my < top + 24 ? 14 : -10;
+            ctx.save();
+            ctx.font = `800 ${orbRadius ? 16 : 12}px Pretendard Variable, Malgun Gothic, sans-serif`;
+            const pillWidth = Math.min(Math.max(1, width - 4), ctx.measureText(label).width + 12);
+            const pillHeight = orbRadius ? 24 : 20;
+            const left = mx > width * 0.72 ? mx - pillWidth - 10 : mx < width * 0.28 ? mx + 14 : mx - pillWidth / 2;
+            const lx = gameRuntime.clamp(left, 2, width - pillWidth - 2);
+            const ly = gameRuntime.clamp(my + (my > maxY - 26 ? -pillHeight - 6 : my < top + 24 ? 14 : -pillHeight / 2), 2, height - pillHeight - 2);
             ctx.fillStyle = "rgba(15, 23, 42, .88)";
-            pillPath(lx, ly, tw + 12, 20, 999);
+            pillPath(lx, ly, pillWidth, pillHeight, 999);
             ctx.fill();
             ctx.strokeStyle = fill;
             ctx.lineWidth = 1.5;
             ctx.stroke();
             ctx.fillStyle = "#fffdf7";
-            ctx.textAlign = "left";
+            ctx.textAlign = "center";
             ctx.textBaseline = "middle";
-            ctx.fillText(label, lx + 6, ly + 10);
+            ctx.fillText(label, lx + pillWidth / 2, ly + pillHeight / 2, Math.max(1, pillWidth - 12));
+            ctx.restore();
           }
-          ctx.restore();
         };
         for (const e of gameRuntime.enemies) if (e.boss && e.hp > 0) drawOffscreenMarker(e.x, e.y, "👑 보스", "#fb7185", "#1b1020");
         for (const item of gameRuntime.items) if (item.type === "bossTreasure") drawOffscreenMarker(item.x, item.y, "👑 왕관", "#facc15", "#78350f");
         if (s.quizActive && !s.mathPopup) {
-          for (const orb of gameRuntime.answerOrbs) drawOffscreenMarker(orb.x, orb.y, String(orb.value), "#38bdf8", "#082f49");
+          for (const orb of gameRuntime.answerOrbs) drawOffscreenMarker(orb.x, orb.y, String(orb.value), "#38bdf8", "#082f49", orb.r);
         }
         const evIcons = { merchant: ["🦝 상인", "#fde68a", "#78350f"], altar: ["⛩️ 제단", "#c4b5fd", "#2e1065"], treasure: ["🎁 보물", "#fcd34d", "#78350f"], secret: ["🌀 포털", "#93c5fd", "#1e3a8a"] };
         for (const ev of gameRuntime.v3?.content?.events || []) {

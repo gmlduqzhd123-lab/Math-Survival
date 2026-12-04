@@ -24,7 +24,7 @@ export function createTutorial(r){
   panel.innerHTML='<p id="tutorialMessage" role="status"></p><button id="skipTutorial" type="button">안내 닫기</button>';
   message=panel.querySelector('p');panel.querySelector('button').onclick=()=>stop();document.getElementById('playfield').append(panel);
   const replay=document.createElement('button');replay.id='replayTutorial';replay.textContent='30초 조작 안내 켜고 시작';
-  replay.onclick=()=>{if(!r.v2.validate())return;r.resetGame();start(true);};
+  replay.onclick=()=>r.startNewRun(undefined,{tutorial:true});
   document.querySelector('#startPanel .originalHelp').append(replay);
  }
  return {mount,start,tick,stop,get active(){return active;},get step(){return step;}};

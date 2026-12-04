@@ -1,6 +1,14 @@
 // Original vector landscapes. Roads and landmark plazas stay walkable; obstacles come from terrain.js.
 import {makeObstacles,obstacleGrid,blocked as blockedAt,constrain as constrainIn,drawObstacle,decorateTile} from './terrain.js';
+import {MAP_EVENTS} from './content-data.js';
 export const WORLD_SIZE={width:7200,height:5400};
+export const MAP_MARKERS={
+ treasure:{symbol:'■',color:'#ffe08b',name:MAP_EVENTS.treasure.name},
+ merchant:{symbol:'▲',color:'#a7fff0',name:'상인'},
+ altar:{symbol:'✚',color:'#ffc0df',name:MAP_EVENTS.altar.name},
+ secret:{symbol:'◆',color:'#dec4ff',name:MAP_EVENTS.secret.name}
+};
+const compass=['동쪽','남동쪽','남쪽','남서쪽','서쪽','북서쪽','북쪽','북동쪽'];
 const THEMES={
  forest:{names:['이끼 유적','반딧불 숲','달빛 연못','버섯 마을','세계수 광장','바람 언덕','숨은 보물숲','나무 정령터','별빛 계곡'],colors:['#264837','#183f36','#254c48','#385139','#203f30','#41523b','#294936','#234739','#304f48'],landmarks:['ruin','tree','arch','camp','tree','tower','ruin','tree','arch'],stone:'#a7c6a1',light:'#f6db89'},
  desert:{names:['모래 유적','황금 사구','오아시스','카라반 쉼터','태양 신전','바람 협곡','숨은 황금터','수정 사막','고대 성문'],colors:['#68462b','#75532f','#47655b','#695236','#755733','#5c4236','#735b39','#594f4c','#624632'],landmarks:['ruin','tower','tree','camp','ruin','arch','ruin','crystal','arch'],stone:'#e6be84',light:'#ffde80'},
@@ -35,7 +43,7 @@ function landmark(z,l){const image=document.createElement('canvas');image.width=
 }
 export function createWorld(r){let layout=null,grid=new Map(),key='',visited=new Set(),current=-1;let side=300,quality=null;const chunks=new Map(),art=new Map();
  function active(){return !!layout&&r.state.worldW===WORLD_SIZE.width&&r.state.worldH===WORLD_SIZE.height&&!r.v3?.dungeon.active;}
- function sync(){const next=r.state.currentMapKey;if(next!==key){key=next;layout=worldLayout(key);grid=obstacleGrid(layout?.obstacles||[]);chunks.clear();art.clear();current=-1;}return active();}
+ function sync(){const next=r.state.currentMapKey;if(next!==key){key=next;layout=worldLayout(key);grid=obstacleGrid(layout?.obstacles||[]);chunks.clear();art.clear();visited.clear();current=-1;}return active();}
  function start(){key='';visited=new Set();sync();}
  function tick(){if(!sync())return;const z=regionAt(layout,r.player.x,r.player.y);if(current!==z.id){current=z.id;if(!visited.has(z.id)){visited.add(z.id);r.showToast('🧭 '+z.name+' · 발견 '+visited.size+'/9');}}}
  function tile(cx,cy){const id=cx+','+cy;if(chunks.has(id))return chunks.get(id);const image=document.createElement('canvas');image.width=image.height=300;const c=image.getContext('2d'),rand=random(cx*7919+cy*104729+key.length*17),z=regionAt(layout,cx*side,cy*side);c.fillStyle=z.color;c.fillRect(0,0,300,300);for(const region of layout.regions){const left=Math.max(cx*side,region.x),top=Math.max(cy*side,region.y),right=Math.min((cx+1)*side,region.x+region.w),bottom=Math.min((cy+1)*side,region.y+region.h);if(right>left&&bottom>top){c.fillStyle=region.color;c.fillRect((left-cx*side)*300/side,(top-cy*side)*300/side,(right-left)*300/side,(bottom-top)*300/side);}}const count=r.v2.settings.low?12:25;for(let i=0;i<count;i++){const x=rand()*300,y=rand()*300,rad=8+rand()*20;c.globalAlpha=.08+rand()*.12;ellipse(c,x,y,rad,rad*.45,layout.stone);c.strokeStyle=layout.stone;c.lineWidth=2;c.beginPath();c.moveTo(x,y);c.lineTo(x-6,y-12);c.moveTo(x,y);c.lineTo(x+6,y-16);c.stroke();}c.globalAlpha=1;decorateTile(c,key,rand,300/side,r.v2.settings.low);chunks.set(id,image);if(chunks.size>40)chunks.delete(chunks.keys().next().value);return image;}
@@ -44,11 +52,28 @@ export function createWorld(r){let layout=null,grid=new Map(),key='',visited=new
  for(const o of layout.obstacles)if(r.isNearScreen(o.x,o.y,o.r+90))drawObstacle(c,o,o.x-s.cameraX,o.y-s.cameraY,layout,r.v2.settings.reduced?0:r.gameNow());
  for(const z of layout.regions){if(!r.isNearScreen(z.cx,z.cy,440))continue;if(!art.has(z.id))art.set(z.id,landmark(z,layout));if(art.size>4){const oldest=art.keys().next().value;if(oldest!==z.id)art.delete(oldest);}c.drawImage(art.get(z.id),z.cx-s.cameraX-380,z.cy-s.cameraY-300);}
  c.strokeStyle='rgba(255,255,255,.28)';c.lineWidth=6;c.strokeRect(-s.cameraX,-s.cameraY,s.worldW,s.worldH);const z=regionAt(layout,r.player.x,r.player.y);c.font='16px Jua, sans-serif';c.textAlign='left';const text='🧭 '+z.name+' · '+visited.size+'/9';c.fillStyle='rgba(15,30,39,.88)';const labelW=Math.min(r.canvas.width-24,c.measureText(text).width+24),labelY=r.viewport.top?r.viewport.top+8:12+labelW+8<=r.canvas.width/2-30?12:68;r.areaLabelBox={y:labelY,w:labelW};c.fillRect(12,labelY,labelW,34);c.fillStyle='#fff6d9';c.fillText(text,24,labelY+23);c.restore();return true;}
- function minimap(x,y,w,h){if(!sync())return;const c=r.ctx;for(const z of layout.regions){c.fillStyle=visited.has(z.id)?z.color:'#283842';c.fillRect(x+z.x/layout.width*w,y+z.y/layout.height*h,w/3,h/3);}c.strokeStyle='#b9d6c0';c.lineWidth=1;for(const road of layout.roads){c.beginPath();c.moveTo(x+road[0]/layout.width*w,y+road[1]/layout.height*h);c.lineTo(x+road[2]/layout.width*w,y+road[3]/layout.height*h);c.stroke();}for(const o of layout.obstacles){if(o.kind!=='pond'||!visited.has(o.region))continue;c.fillStyle='#6fb6d6';c.beginPath();c.arc(x+o.x/layout.width*w,y+o.y/layout.height*h,Math.max(1.5,o.r/layout.width*w),0,Math.PI*2);c.fill();}for(const site of layout.sites){if(site.used||!visited.has(site.region))continue;c.fillStyle=site.type==='secret'?'#c1a7ff':'#ffe09a';c.fillRect(x+site.x/layout.width*w-2,y+site.y/layout.height*h-2,4,4);}}
+ function minimap(x,y,w,h){if(!sync())return;const c=r.ctx;for(const z of layout.regions){c.fillStyle=visited.has(z.id)?z.color:'#283842';c.fillRect(x+z.x/layout.width*w,y+z.y/layout.height*h,w/3,h/3);}c.strokeStyle='#b9d6c0';c.lineWidth=1;for(const road of layout.roads){c.beginPath();c.moveTo(x+road[0]/layout.width*w,y+road[1]/layout.height*h);c.lineTo(x+road[2]/layout.width*w,y+road[3]/layout.height*h);c.stroke();}for(const o of layout.obstacles){if(o.kind!=='pond'||!visited.has(o.region))continue;c.fillStyle='#6fb6d6';c.beginPath();c.arc(x+o.x/layout.width*w,y+o.y/layout.height*h,Math.max(1.5,o.r/layout.width*w),0,Math.PI*2);c.fill();}
+  c.save();c.font=`bold ${w>=120?16:13}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;c.strokeStyle='#172438';
+  for(const site of layout.sites){
+   if(site.used||!visited.has(site.region))continue;
+   const {symbol,color}=MAP_MARKERS[site.type],sx=x+site.x/layout.width*w,sy=y+site.y/layout.height*h;
+   c.fillStyle=color;c.strokeText(symbol,sx,sy);c.fillText(symbol,sx,sy);
+  }
+  c.restore();
+ }
+ function guide(){
+  if(!sync())return null;
+  const places=layout.sites.filter(site=>visited.has(site.region)).map(site=>{
+   const dx=site.x-r.player.x,dy=site.y-r.player.y,distance=Math.hypot(dx,dy);
+   const direction=distance<80?'바로 근처':compass[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
+   return {name:layout.regions[site.region].name,type:site.type,direction,used:site.used,distance};
+  }).sort((a,b)=>Number(a.used)-Number(b.used)||a.distance-b.distance);
+  return {current:regionAt(layout,r.player.x,r.player.y).name,places};
+ }
  function save(){return {visited:[...visited],used:active()?layout.sites.filter(x=>x.used).map(x=>x.id):[]};}
  function load(d){key='';sync();visited=new Set(d.visited);current=-1;if(active())for(const site of layout.sites)site.used=d.used.includes(site.id);}
  // Obstacles only exist on the overworld; dungeons and older fixed maps are unaffected.
  function blocked(x,y,pad=0){return active()&&blockedAt(grid,x,y,pad);}
  function constrain(e,target){return active()&&constrainIn(grid,e,target);}
- return {start,tick,draw,minimap,sync,save,load,blocked,constrain,get active(){return active();},get layout(){return layout;},get sites(){return active()?layout.sites:[];},get visited(){return visited;},get cacheSize(){return {chunks:chunks.size,landmarks:art.size};}};
+ return {start,tick,draw,minimap,guide,sync,save,load,blocked,constrain,get active(){return active();},get layout(){return layout;},get sites(){return active()?layout.sites:[];},get visited(){return visited;},get cacheSize(){return {chunks:chunks.size,landmarks:art.size};}};
 }

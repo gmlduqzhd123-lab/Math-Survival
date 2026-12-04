@@ -20,6 +20,12 @@ export function validateConfig(config, curriculum) {
     if (!Number.isInteger(config.target) || config.target < 1 || config.target > 100) errors.push('목표는 1~100의 정수로 입력하세요.');
     if (config.limit !== 0 && (!Number.isInteger(config.limit) || config.limit < 30 || config.limit > 1800)) errors.push('제한 시간은 무제한(0) 또는 30~1800초의 정수로 입력하세요.');
   }
+  if(config.reviewPlan!=null){
+    const plan=config.reviewPlan,byId=new Map(units.map(u=>[u.id,u]));
+    if(config.mode!=='explore'||config.gameMode!=='explore'||!Array.isArray(plan)||plan.length<3||plan.length>5||config.target!==plan.length||
+      plan.some(q=>!q||!byId.get(q.unit)?.supportedLevels.includes(q.level)||!Number.isInteger(q.seed)||q.seed<0||q.seed>0xffffffff||
+        typeof q.reviewKey!=='string'||!q.reviewKey.length||q.reviewKey.length>200))errors.push('이 오답 연습을 이어갈 수 없어요.');
+  }
   return errors;
 }
 export function validateCurriculum(data) {

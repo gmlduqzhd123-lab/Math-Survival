@@ -61,8 +61,16 @@ export function createSaves(storage){
  return {
   get error(){return error;},
   get(slot){const save=readAll()?.slots[slot];return validRun(save)?save:null;},
-  put(slot,save){const data=readAll();if(!data||!validRun(save)||!(/^(guest|[1-9][0-9]?)$/).test(slot))return false;data.slots[slot]=save;return writeAll(data);},
-  remove(slot){const data=readAll();if(!data)return false;if(!(slot in data.slots))return true;delete data.slots[slot];return writeAll(data);}
+  put(slot,save,expectedSession){const data=readAll();if(!data||!validRun(save)||!(/^(guest|[1-9][0-9]?)$/).test(slot))return false;
+   const current=validRun(data.slots[slot])?data.slots[slot]:null;
+   if(expectedSession!==undefined&&(current?.v2.sessionId??null)!==expectedSession)return false;
+   if(current&&current.v2.sessionId===save.v2.sessionId){
+    const prior=current.v2.answers,next=save.v2.answers;
+    if(save.clock<current.clock||next.length<prior.length||answerSignature(prior)!==answerSignature(next.slice(0,prior.length)))return false;
+   }
+   data.slots[slot]=save;return writeAll(data);
+  },
+  remove(slot,sessionId){const data=readAll();if(!data)return false;if(!(slot in data.slots)||sessionId!==undefined&&data.slots[slot]?.v2?.sessionId!==sessionId)return true;delete data.slots[slot];return writeAll(data);}
  };
 }
 export function captureRun(r,v2State){
