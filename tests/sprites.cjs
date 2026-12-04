@@ -4,6 +4,7 @@ const root=process.env.GAME_URL||'http://127.0.0.1:4173/Math-Survival/',out='tes
  const results=[];
  for(const engine of process.env.ENGINES?process.env.ENGINES.split(','):process.env.CI?['chromium']:['chromium','webkit']){
   const browser=await(engine==='chromium'?chromium:webkit).launch({headless:true,...(engine==='chromium'&&!process.env.CI?{channel:'msedge'}:{})});
+  try{
   for(const [width,height]of [[320,568],[390,844],[768,1024],[1920,1080]]){
    const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:3,hasTouch:true,isMobile:width<900}),p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.goto(root+'?qa=1');await p.waitForFunction(()=>window.__game);await require('./home-settings.cjs')(p);await p.evaluate(()=>__game.sprites.ready);
@@ -14,8 +15,14 @@ const root=process.env.GAME_URL||'http://127.0.0.1:4173/Math-Survival/',out='tes
    await p.selectOption('#character','mage');await p.selectOption('#startingWeapon','compass');
    await p.screenshot({path:`${out}/${engine}-${width}-menu.png`,fullPage:true});
    await p.locator('.originalHelp > summary').click();await p.locator('#tabBtn2').click();
-   assert.equal(await p.locator('.spriteGuide img').count(),11);
-   assert(await p.locator('.spriteGuide img').evaluateAll(images=>images.every(i=>i.complete&&i.naturalWidth===256)));
+   const guideImages=p.locator('.spriteGuide img');
+   assert.equal(await guideImages.count(),11);
+   for(const image of await guideImages.all()){
+    await image.scrollIntoViewIfNeeded();
+    const handle=await image.elementHandle();
+    try{await p.waitForFunction(img=>img.complete&&img.naturalWidth===256,handle);}
+    finally{await handle.dispose();}
+   }
    await p.locator('.originalHelp > summary').click();await p.selectOption('#mode','survival');await p.locator('#startBtn').click();
    const checked=await p.evaluate(()=>{
     const r=__game,ctx=r.ctx,draw=ctx.drawImage,seen=new Set();ctx.drawImage=function(image,...args){if(image.dataset?.sprite)seen.add(image.dataset.sprite);return draw.call(this,image,...args);};
@@ -39,7 +46,8 @@ const root=process.env.GAME_URL||'http://127.0.0.1:4173/Math-Survival/',out='tes
   // A missing image must leave a playable game with the original canvas fallback.
   const context=await browser.newContext({serviceWorkers:'block'}),p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.route('**/assets/sprites/*.png',r=>r.abort());await p.goto(root+'?qa=1');await p.waitForFunction(()=>window.__game);await require('./home-settings.cjs')(p);await p.evaluate(()=>__game.sprites.ready);assert.equal((await p.evaluate(()=>__game.sprites.status())).failed.length,12);
-  await p.locator('#startBtn').click();await p.waitForFunction(()=>__game.clock>100);assert(await p.evaluate(()=>__game.state.running));assert.deepEqual(errors,[]);await context.close();await browser.close();
+  await p.locator('#startBtn').click();await p.waitForFunction(()=>__game.clock>100);assert(await p.evaluate(()=>__game.state.running));assert.deepEqual(errors,[]);await context.close();
+  }finally{await browser.close();}
  }
  fs.writeFileSync(out+'/report.json',JSON.stringify({url:root,results},null,2));
 })().catch(e=>{console.error(e);process.exitCode=1;});
