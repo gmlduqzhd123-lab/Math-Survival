@@ -152,6 +152,15 @@ fs.mkdirSync(out, { recursive: true });
       await p.selectOption('#unit', 'g1-shapes');
       await p.selectOption('#mode', 'boss');
       await p.selectOption('#questionMode', 'orbs');
+      await p.locator('#startBtn').evaluate(button=>{
+        button.addEventListener('click',()=>{
+          // Check the starting shield before combat and automatic skills can change it.
+          const shield=__game.state.shield;
+          __game.v2.playUI.sync();
+          const badge=document.getElementById('compactShield');
+          window.guardianStart={shield,visible:!badge.hidden,text:badge.textContent};
+        },{once:true});
+      });
       await p.click('#startBtn');
       await p.waitForFunction(() => __game.state.running && __game.state.quizActive);
 
@@ -159,10 +168,7 @@ fs.mkdirSync(out, { recursive: true });
       assert.equal(await p.getAttribute('#bossHUD', 'data-shielded'), '1', `${engine}: boss mathShield active`);
       assert.match(await p.textContent('#bossHUD'), /P1\/3/, `${engine}: bossHUD shows phase indicator`);
       await p.waitForFunction(() => (document.getElementById('evolutionTracker')?.textContent || '').includes('진화:'));
-      await p.waitForFunction(() => {
-        const s = document.getElementById('compactShield');
-        return s && !s.hidden && s.textContent.includes('2');
-      });
+      assert.deepEqual(await p.evaluate(()=>window.guardianStart),{shield:2,visible:true,text:'🛡️ 2'});
       assert.equal(await p.locator('#questionVisual svg.qvCompact').count(), 1, `${engine}: shapes qvCompact SVG rendered`);
       assert.equal(await p.locator('#questionVisual svg.qvCompact polygon').count(), 1);
 
