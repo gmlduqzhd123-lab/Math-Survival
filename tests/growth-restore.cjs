@@ -2,6 +2,11 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
 const ROOT=process.env.GAME_URL||'http://127.0.0.1:4173/Math-Survival/';
 const GROWTH='math-survival-3.progress.v1',LEARNING='math-survival-2.learning.v2';
 const upload=(page,data)=>page.locator('#gameRestore').setInputFiles({name:'growth.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+const storedGrowth=page=>page.evaluate(async key=>{
+ // Wait for any accepted writes to finish consolidating before comparing stored bytes.
+ if(navigator.locks)await navigator.locks.request(key,()=>{});
+ return Object.fromEntries(Object.keys(localStorage).filter(name=>name===key||name.startsWith(key+'.pending.')).sort().map(name=>[name,localStorage.getItem(name)]));
+},GROWTH);
 const ready=async page=>{await page.goto(ROOT+'?qa=1');await page.waitForFunction(()=>window.__game);};
 const openGrowth=async page=>{
  await page.locator('#homeExtras > summary').click();
@@ -26,10 +31,10 @@ const openGrowth=async page=>{
     for(const [i,expected]of [0,.018,.055].entries())assert(Math.abs(gains[i]-expected)<1e-6);
     assert(await page.evaluate(()=>__game.musicTimer===beforeRestoreMusic));
    }
-   const savedBefore=await page.evaluate(key=>localStorage.getItem(key),GROWTH);
+   const savedBefore=await storedGrowth(page);assert(Object.keys(savedBefore).length);
    await upload(page,{...backup,history:[null]});await page.waitForFunction(()=>gameRestorePreview.textContent.includes('게임 기록 형식 오류'));
    assert(await page.locator('#gameRestoreApply').isHidden());
-   assert.equal(await page.evaluate(key=>localStorage.getItem(key),GROWTH),savedBefore);
+   assert.deepEqual(await storedGrowth(page),savedBefore);
    assert.equal(await page.evaluate(key=>localStorage.getItem(key),LEARNING),learningBefore);
    await page.reload();await page.waitForFunction(()=>window.__game);
    assert.equal(await page.locator('#masterVolume').inputValue(),'0');assert.deepEqual(errors,[]);
