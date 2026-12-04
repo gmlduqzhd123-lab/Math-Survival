@@ -101,9 +101,11 @@ async function rotateHeld(context,page,engine,width,height){
      }
      await page.locator('#resumePlay').tap();await rotateHeld(context,page,engine,width,height);
      await page.screenshot({path:path.join(out,`${engine}-${name}-rotated.png`)});
+     const runId=await page.evaluate(()=>__game.v3.runId);
      await page.reload();await page.waitForFunction(()=>window.__game);
      assert.deepEqual(await page.evaluate(()=>__game.v2.playUI.controls.preferences),{hand:'right',size:'large',lift:48});
-     await page.locator('#startBtn').tap();await page.waitForTimeout(90);await geometry(page,'right','large',48);
+     await page.locator('#continueBtn').tap();await page.waitForTimeout(90);await geometry(page,'right','large',48);
+     assert.equal(await page.evaluate(()=>__game.v3.runId),runId);
      await openSettings(page);await page.locator('#playPreferences [data-reset]').tap();
      assert.deepEqual(await page.evaluate(()=>__game.v2.playUI.controls.preferences),{hand:'left',size:'normal',lift:0});
      await page.locator('#resumePlay').tap();await page.waitForTimeout(90);await geometry(page,'left','normal',0);
