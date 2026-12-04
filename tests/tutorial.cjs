@@ -6,7 +6,8 @@ const url=process.env.GAME_URL||'http://127.0.0.1:4173/Math-Survival/';
   const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:width<1000}),p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.goto(url+'?qa=1');await p.waitForFunction(()=>window.__game);await p.locator('#startBtn').tap();
   await p.waitForFunction(()=>__game.tutorial.active);assert(await p.locator('#tutorialCoach').isVisible());
-  await p.evaluate(()=>{__game.items=[];__game.expDrops=[];});
+  // Random portals can teleport a player mid-dash. This check measures travel on the starting plaza.
+  await p.evaluate(()=>{__game.items=[];__game.expDrops=[];__game.portals=[];});
   await p.locator('#game').tap({position:{x:150,y:120}});await p.keyboard.down('d');await p.waitForFunction(()=>__game.tutorial.step===1);await p.keyboard.up('d');
   const dashStart = await p.evaluate(()=>__game.player.x);
   await p.locator('#dashBtn').tap();
