@@ -39,7 +39,7 @@ export function createV2(r,curriculum){
  let mastery=createMastery(),lastAutosave=0,lastLearningCount=-1,expectedSave=null,assignment=null,regularConfig=null;
  let config={},student=null,recentTexts=[],answers=[],result=null,reviewTick=0,started=0,shown=0,sessionId='',finished=true,input=null,lastHud=-Infinity,notice='',syncCharacterChips=()=>{},syncMixedUnits=()=>{},mixedSelected=new Set();
  const popupResponse=createResponseTimer();let windowActive=true;
- const syncResponseVisibility=()=>popupResponse.setActive(!document.hidden&&windowActive);
+ const syncResponseVisibility=()=>popupResponse.setActive(!document.hidden&&windowActive&&!playUI.isOpen);
  const combat=createCombatV2(r,settings),s=r.state;combat.reset();r.v3=createV3(r,settings);
  function syncUnits(){const options=availableUnits({grade:Number($('grade').value),domain:$('domain').value,unit:'all'},curriculum);$('unit').innerHTML='<option value="all">선택 영역 전체</option>'+options.map(u=>'<option value="'+u.id+'">'+esc(u.name)+'</option>').join('');if(!options.length)notice='이 학년에는 선택한 영역의 단원이 없습니다. 다른 영역을 선택하세요.';else notice='';syncMixedUnits();syncLevels();validate();}
  function syncLevels(){const units=availableUnits(configFromUI(),curriculum);const supported=[1,2,3,4,5].filter(l=>$('unit').value==='all'||units.every(u=>u.supportedLevels.includes(l)));for(const o of $('mathLevel').options){o.disabled=!supported.includes(Number(o.value));o.hidden=o.disabled;}if(supported.length&&!supported.includes(Number($('mathLevel').value)))$('mathLevel').value=String(supported[0]);refreshSelectLabels();}
@@ -443,7 +443,7 @@ export function createV2(r,curriculum){
  }
  function autosave(now){if(now-lastAutosave>5000){lastAutosave=now;queueMicrotask(saveRun);}}
  function tickTimedStudy(dt){
-  if(!s.mathPopup||!s.quizActive||s.explanationPending||config.mode!=='explore'||!Number.isFinite(s.winTime)||document.hidden||!windowActive||$('rotateGuard')?.open)return;
+  if(!s.mathPopup||!s.quizActive||s.explanationPending||config.mode!=='explore'||!Number.isFinite(s.winTime)||document.hidden||!windowActive||playUI.isOpen||$('rotateGuard')?.open)return;
   // Homework counts visible thinking time while the field stays paused.
   r.clock+=dt;s.time=Math.min(s.winTime,s.time+dt/1000);
   r.updateMissionUI();
@@ -458,7 +458,19 @@ export function createV2(r,curriculum){
  }
  function draw(now){combat.draw(now);r.v3.draw(now);}
  function clearInput(){input?.clear();}
- function pause(){if(!s.running||s.mathPopup||s.merchantOpen)return;if(s.levelUpPending||s.explanationPending){if(playUI.isOpen)playUI.close();else playUI.pauseChanged();return;}if(s.paused&&!playUI.isOpen){playUI.pauseChanged();return;}s.paused=!s.paused;if(s.paused){cancelSpeech();clearInput();saveRun();}playUI.pauseChanged();$('pauseBtn').textContent='☰';$('pauseBtn').setAttribute('aria-pressed',String(s.paused));}
+ function pause(){
+  if(!s.running||s.merchantOpen)return;
+  if(s.mathPopup){
+   if(config.mode!=='explore')return;
+   if(playUI.isOpen){playUI.close();syncResponseVisibility();}
+   else{cancelSpeech();playUI.pauseChanged();syncResponseVisibility();saveRun();}
+   return;
+  }
+  if(s.levelUpPending||s.explanationPending){if(playUI.isOpen)playUI.close();else playUI.pauseChanged();return;}
+  if(s.paused&&!playUI.isOpen){playUI.pauseChanged();return;}
+  s.paused=!s.paused;if(s.paused){cancelSpeech();clearInput();saveRun();}
+  playUI.pauseChanged();$('pauseBtn').textContent='☰';$('pauseBtn').setAttribute('aria-pressed',String(s.paused));
+ }
  function finish(won,quit,outcomeOverride){if(finished)return;finished=true;cancelSpeech();saves.remove(runSaveSlot(),sessionId);playUI.close();r.v3.math.hide();clearInput();$('answerAccess').replaceChildren();$('continueQuestion').hidden=true;$('bossHUD').hidden=true;
   const outcome=outcomeOverride||(quit?'quit':s.hp<=0?'defeat':config.mode==='explore'&&answers.length<config.target||config.mode==='boss'&&s.bossKills<3?'time-limit':won?'complete':'defeat');
   const reviewing=config.reviewRun||config.reviewPlan;

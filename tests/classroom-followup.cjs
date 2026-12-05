@@ -104,6 +104,12 @@ async function homeworkPopup(browser,mobile){
   const first=await current(page);
   await page.waitForFunction(time=>__game.state.time>time+.5,first.time);
   assert(await page.evaluate(()=>__game.state.paused));
+  if(mobile)await act(page.locator('#popupMenuBtn'));else await page.keyboard.press('p');
+  await page.locator('#playMenu').waitFor();
+  const paused=await current(page);
+  await page.waitForTimeout(300);assert.equal((await current(page)).time,paused.time);
+  if(mobile)await act(page.locator('#resumePlay'));else await page.keyboard.press('Escape');
+  await page.waitForFunction(time=>__game.state.time>time+.2,paused.time);
   const wrongIndex=await page.evaluate(()=>__game.state.problem.options.findIndex(value=>!__game.v2.isCorrect(value,__game.state.problem.answer)));
   if(mobile)await act(page.locator('#popupOptions button').nth(wrongIndex));else await page.keyboard.press(String(wrongIndex+1));
   await page.locator('#popupContinue').waitFor();

@@ -60,6 +60,7 @@ export function createMathCombat(r){const ledger=new RewardLedger();let popup=fa
   document.getElementById('popupQuestion').textContent=problem.text;
   renderQuestionVisual(problem,document.getElementById('popupVisual'));
   document.getElementById('popupProgress').textContent=study?r.v2.exploreProgress():'수학 휴식 시간 · 전투와 타이머가 멈췄어요';
+  document.getElementById('popupMenuBtn').hidden=!study;
   document.getElementById('popupHint').textContent='💡 힌트 보기';
   document.getElementById('popupContinue').hidden=true;
   const explain=document.getElementById('popupExplain'),options=document.getElementById('popupOptions');
@@ -102,7 +103,14 @@ export function createMathCombat(r){const ledger=new RewardLedger();let popup=fa
   s.explanationPending=false;s.paused=returnPaused||s.levelUpPending||s.merchantOpen||r.v2.playUI.isOpen;
   if(s.levelUpQueue>0&&!s.levelUpPending)r.openLevelUpPanel();
  }
- function mount(){const panel=document.createElement('section');panel.id='mathPopup';panel.className='panel hiddenPopup';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','popupQuestion');panel.innerHTML='<div class="card"><h2 id="popupQuestion"></h2><div id="popupVisual" hidden></div><p id="popupProgress"></p><p class="answerKeyHint">방향키로 답 고르기 · Enter로 선택</p><div id="popupOptions" class="grid"></div><button id="popupHint">💡 힌트 보기</button><p id="popupExplain" role="status"></p><button id="popupContinue" hidden>해설 확인 · 전투 계속</button></div>';document.body.append(panel);document.getElementById('popupHint').addEventListener('click',hint);document.getElementById('popupContinue').addEventListener('click',continuePopup);
+ function mount(){
+  const panel=document.createElement('section');panel.id='mathPopup';panel.className='panel hiddenPopup';panel.hidden=true;
+  panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','popupQuestion');
+  panel.innerHTML='<div class="card"><h2 id="popupQuestion"></h2><div id="popupVisual" hidden></div><p id="popupProgress"></p><p class="answerKeyHint">방향키로 답 고르기 · Enter로 선택</p><div id="popupOptions" class="grid"></div><div class="popupActions"><button id="popupHint">💡 힌트 보기</button><button id="popupMenuBtn" type="button" aria-haspopup="dialog" aria-controls="playMenu" hidden>☰ 게임 메뉴</button></div><p id="popupExplain" role="status"></p><button id="popupContinue" hidden>해설 확인 · 전투 계속</button></div>';
+  document.body.append(panel);
+  document.getElementById('popupHint').addEventListener('click',hint);
+  document.getElementById('popupMenuBtn').addEventListener('click',()=>r.v2.pause());
+  document.getElementById('popupContinue').addEventListener('click',continuePopup);
  const button=document.createElement('button');button.id='mathHintBtn';button.textContent='💡 수학 힌트·해설';button.addEventListener('click',hint);document.getElementById('gameDetails').append(button);
  }
  return {start,award,present,afterAnswer,mount,hide,hint,damage,attachBoss,ledger,get popup(){return popup;}};

@@ -109,6 +109,7 @@ body.reduce-motion #questionBox.newQuestion{animation:none}
 #startPanel .tab-btn.active{background:var(--accent-gold,#f2b33d);color:#3b2605;border-color:var(--border-forest,#2f4a2e);box-shadow:0 2px 0 var(--border-forest,#2f4a2e)}
 #bossHUD[data-shielded="1"]{border:2px solid var(--accent-blue,#2666b0);box-shadow:0 2px 0 #1c4c85;color:#1d3557;font-weight:800}
 #questionBox .quickHint{float:right;margin:0 0 2px 4px;padding:2px 6px;min-height:36px;min-width:38px;border:2px solid #d9ab43;border-radius:999px;background:#fffdf3;color:#5b4613;font-size:18px;line-height:1;cursor:pointer;box-shadow:none}
+#mathPopup .popupActions{display:flex;flex-wrap:wrap;gap:8px}
 .levelUpStatus{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:8px 0 2px;font-size:13px;font-weight:750;color:var(--ink-forest,#2f4a2e)}
 .levelUpStatus .slotPill,.levelUpStatus .queuePill{padding:3px 10px;border-radius:999px;border:2px solid #b6cdbd;background:#edf5e6}
 .levelUpStatus .queuePill{background:#fff0c8;border-color:#d9ab43;color:#6f4506}

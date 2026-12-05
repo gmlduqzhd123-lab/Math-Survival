@@ -18,7 +18,7 @@ const base=process.env.GAME_URL||'http://127.0.0.1:4173/Math-Survival/';
    await page.locator('#homeSettings > summary').tap();await page.selectOption('#mode','explore');await page.fill('#target','2');await page.selectOption('#questionMode','popup');
    assert((await page.locator('#quickSummary').textContent()).includes('수학 탐험'));
    await page.locator('#homeSettings > summary').tap();await page.locator('#startBtn').tap();assert.equal(await page.evaluate(()=>__game.v2.config.target),2);
-   await page.locator('#pauseBtn').tap();await require('./leave-adventure.cjs')(page,'tap');await page.reload();await page.waitForFunction(()=>window.__game);
+   await page.locator('#popupMenuBtn').tap();await require('./leave-adventure.cjs')(page,'tap');await page.reload();await page.waitForFunction(()=>window.__game);
    assert.equal(await page.locator('#homeSettings').evaluate(e=>e.open),false);assert.equal(await page.inputValue('#mode'),'explore');assert.equal(await page.inputValue('#target'),'2');
    assert.deepEqual(errors,[]);results.push({engine,width,height,passed:true});await context.close();console.log(`PASS compact home ${engine} ${width}`);
   }await browser.close();
