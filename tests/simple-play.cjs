@@ -33,14 +33,14 @@ const profiles=[['small-phone',320,568],['phone',390,844],['landscape',844,390],
    await p.locator('#dashBtn').tap();await p.waitForFunction(()=>__game.player.dashCooldown>0);
    const correct=await p.evaluate(()=>__game.answerOrbs.findIndex(x=>x.correct));await p.locator('#answerAccess button').nth(correct).tap();assert.equal(await p.locator('#answerBar').isVisible(),false);assert(await p.locator('#explanation').isVisible());
    await p.keyboard.press('p');assert(await p.locator('#playMenu').isVisible());await p.keyboard.press('Escape');assert.equal(await p.locator('#playMenu').isVisible(),false);assert(await p.evaluate(()=>__game.state.running&&!__game.state.paused));
-   await p.locator('#pauseBtn').tap();await p.locator('#mainMenuBtn').tap();assert.equal(await p.locator('#playMenu').isVisible(),false);
+   await p.locator('#pauseBtn').tap();await require('./leave-adventure.cjs')(p,'tap');assert.equal(await p.locator('#playMenu').isVisible(),false);
    assert.equal(await p.evaluate(()=>__game.v2.store.data.records.length),1);
    await p.reload();await p.waitForFunction(()=>window.__game);await require('./home-settings.cjs')(p);assert.equal(await p.evaluate(()=>__game.v2.store.data.records.length),1);
    await p.selectOption('#mode','explore');await p.locator('#startBtn').tap();assert(await p.locator('#answerAccess').isVisible());
    const i=await p.evaluate(()=>__game.answerOrbs.findIndex(x=>x.correct));await p.locator('#answerAccess button').nth(i).tap();assert(await p.locator('#continueQuestion').isVisible());await p.locator('#continueQuestion').tap();assert(await p.locator('#answerAccess').isVisible());
-   await p.locator('#pauseBtn').tap();await p.locator('#mainMenuBtn').tap();
+   await p.locator('#pauseBtn').tap();await require('./leave-adventure.cjs')(p,'tap');
    await p.selectOption('#mode','boss');await p.locator('#startBtn').tap();await p.locator('#bossHUD').waitFor({state:'visible'});await p.locator('#pauseBtn').tap();await p.locator('#quitGameBtn').tap();assert.equal(await p.evaluate(()=>__game.v2.result.outcome),'quit');
-   await p.locator('#restartBtn').tap();await p.locator('#pauseBtn').tap();await p.locator('#mainMenuBtn').tap();
+   await p.locator('#restartBtn').tap();await p.locator('#pauseBtn').tap();await require('./leave-adventure.cjs')(p,'tap');
    // Graph questions reserve additional readable space; measure them separately from short calculations.
    await p.selectOption('#mode','survival');await p.selectOption('#unit','g3-data');await p.locator('#startBtn').tap();
    await p.locator('#pauseBtn').tap();await p.locator('#playPreferences summary').tap();await p.selectOption('#combatAnswerMode','orbs');await p.locator('#resumePlay').tap();
@@ -48,7 +48,7 @@ const profiles=[['small-phone',320,568],['phone',390,844],['landscape',844,390],
    const graph=await p.evaluate(()=>({w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight,field:document.querySelector('#game').getBoundingClientRect().toJSON(),visual:document.querySelector('#questionVisual').getBoundingClientRect().toJSON(),area:document.querySelector('#learningArea').getBoundingClientRect().toJSON()}));
    assert(graph.w<=width&&graph.h<=height);assert(graph.field.height>(name==='landscape'?130:height*.4),'graph field too small: '+JSON.stringify(graph));
    assert(graph.visual.left>=graph.area.left&&graph.visual.right<=graph.area.right,'graph clipped horizontally');assert(graph.visual.bottom<=graph.area.bottom+1,'graph clipped vertically');
-   await p.locator('#pauseBtn').tap();await p.locator('#mainMenuBtn').tap();
+   await p.locator('#pauseBtn').tap();await require('./leave-adventure.cjs')(p,'tap');
    await p.selectOption('#unit','g3-div');await p.selectOption('#mode','survival');await p.selectOption('#questionMode','popup');await p.locator('#startBtn').tap();assert(await p.locator('#mathPopup').isVisible());assert.equal(await p.locator('#answerBar').isVisible(),false);
    assert.deepEqual(errors,[]);results.push({engine,profile:name,width,height,passed:true,layout,graph});console.log(`PASS ${engine} ${name}`);await context.close();
   }await browser.close();

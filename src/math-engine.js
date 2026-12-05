@@ -52,7 +52,13 @@ export function generateProblem(config,curriculum,rng){
  case 'percent':{const p=int(rng,1,9)*10,total=int(rng,1,level+2)*100;operands=[p,total];answer=String(p*total/100);text=`${total}의 ${p}%는?`;explain=`${total} × ${p}/100 = ${answer}입니다.`;break;}
  case 'ratio':{const factor=level+1;operands=[a,b,factor];answer=String(b*factor);text=`${a} : ${b} = ${a*factor} : □. 빈칸은?`;explain=`앞의 수가 ${factor}배가 되었으므로 뒤의 수도 ${b} × ${factor} = ${answer}입니다.`;break;}
 
- case 'decimalPlace':{const n=int(rng,1,9);operands=[n];answer=String(n);text=`${decimal(n)}은 0.1이 몇 개인 수인가요?`;explain=`0.1이 ${n}개이면 ${decimal(n)}입니다. 소수 첫째 자리는 0.1의 개수를 나타냅니다.`;break;}
+ case 'decimalPlace':{
+  const n=int(rng,1,9),value=decimal(n),particle=[1,3,6,7,8].includes(n)?'이':'가';
+  operands=[n];answer=String(n);
+  text=`0.1이 몇 개 모이면 ${value}${particle} 될까요?`;
+  explain=`0.1이 ${n}개이면 ${value}입니다. 소수 첫째 자리는 0.1의 개수를 나타냅니다.`;
+  break;
+ }
  case 'fractionSubtract':{const d=int(rng,3,policy.denominatorMax),x=int(rng,1,d-1),y=int(rng,1,x);operands=[x,y,d];answer=frac(x-y,d);step=1/d;text=`${x}/${d} − ${y}/${d} = ?`;explain=`분모 ${d}는 그대로 두고 분자를 빼면 ${answer}입니다.`;break;}
  case 'unlikeSubtract':{const d=int(rng,2,level+3),e=d+1,x=int(rng,1,d-1),y=int(rng,1,e-1),swap=x*e<y*d;operands=swap?[y,e,x,d]:[x,d,y,e];const [n,m,k,j]=operands;answer=frac(n*j-k*m,m*j);step=1/(m*j);text=`${n}/${m} − ${k}/${j} = ?`;explain=`분모를 ${m*j}로 통분하고 분자를 빼면 ${answer}입니다.`;break;}
  case 'tableCount':case 'pictureGraph':case 'barGraph':case 'lineGraph':{operands=[a,b];answer=String(a+b);text=['tableCount','pictureGraph'].includes(type)?`분류한 자료: 사과 ${a}개, 배 ${b}개. 모두 몇 개인가요?`:type==='barGraph'?`막대그래프의 값: 월요일 ${a}명, 화요일 ${b}명. 두 날의 합계는?`:`꺾은선그래프의 값: 오전 ${a}명, 오후 ${a+b}명. 오후의 값은?`;explain=type==='lineGraph'?`오후의 자료 값을 읽으면 ${a+b}명입니다.`:`두 자료의 수를 더하면 ${a} + ${b} = ${a+b}입니다.`;break;}

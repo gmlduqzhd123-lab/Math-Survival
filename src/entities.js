@@ -884,42 +884,57 @@ function draw() {
         const occupied=answerLabelBounds;
         const map=miniMapRect();
         if(map)occupied.push({left:map.x,right:map.x+map.w,top:map.y,bottom:map.y+map.h});
-        const prepareMarker = (wx, wy, label, fill, stroke, orbRadius = 0) => {
+        const prepareMarker = (wx, wy, label, fill, stroke, orbRadius = 0, waypointRadius = 0) => {
           const sx = gameRuntime.worldToScreenX(wx), sy = gameRuntime.worldToScreenY(wy);
-          if (sx + orbRadius >= 0 && sx - orbRadius <= width && sy + orbRadius >= (orbRadius ? 0 : top - 18) && sy - orbRadius <= height) return;
+          const onScreen=sx+orbRadius>=0&&sx-orbRadius<=width&&sy+orbRadius>=(orbRadius?0:top-18)&&sy-orbRadius<=height;
+          if(onScreen&&!waypointRadius)return;
+          const pin=onScreen&&waypointRadius>0;
           const cx = width / 2, cy = (top + maxY) / 2;
-          const ang = Math.atan2(sy - cy, sx - cx);
+          const ang = pin?null:Math.atan2(sy - cy, sx - cx);
           const mx = gameRuntime.clamp(sx, 24, width - 24), my = gameRuntime.clamp(sy, top + 6, maxY - 6);
           const font = `800 ${orbRadius ? 16 : 12}px Pretendard Variable, Malgun Gothic, sans-serif`;
           ctx.save();ctx.font=font;
           const w = Math.min(Math.max(1, width - 4), ctx.measureText(label).width + 12);
           ctx.restore();
           const h = orbRadius ? 24 : 20;
+          const minTop=Math.max(2,top-14),maxBottom=Math.min(height-2,maxY+12);
+          const place=(lx,ly)=>{
+            const box=pin?{left:lx,right:lx+w,top:ly,bottom:ly+h}:
+              {left:Math.min(mx-13,lx),right:Math.max(mx+13,lx+w),top:Math.min(my-13,ly),bottom:Math.max(my+13,ly+h)};
+            const offset=markerOffset(box,occupied,minTop,maxBottom,width);
+            if(!offset&&!orbRadius)return null;
+            const [dx,dy]=offset||[0,0];
+            occupied.push({left:box.left+dx,right:box.right+dx,top:box.top+dy,bottom:box.bottom+dy});
+            return {mx:mx+dx,my:my+dy,lx:lx+dx,ly:ly+dy,w,h,ang,font,label,fill,stroke};
+          };
+          if(pin){
+            const lx=gameRuntime.clamp(sx-w/2,2,width-w-2);
+            const clampY=y=>gameRuntime.clamp(y,minTop,Math.max(minTop,maxBottom-h));
+            return place(lx,clampY(sy-waypointRadius-h-9))||
+              place(lx,clampY(sy+waypointRadius+9))||place((width-w)/2,minTop);
+          }
           const left = mx > width * 0.72 ? mx - w - 10 : mx < width * 0.28 ? mx + 14 : mx - w / 2;
           const lx = gameRuntime.clamp(left, 2, width - w - 2);
           const ly = gameRuntime.clamp(my + (my > maxY - 26 ? -h - 6 : my < top + 24 ? 14 : -h / 2), 2, height - h - 2);
-          const box = {left:Math.min(mx-13,lx),right:Math.max(mx+13,lx+w),top:Math.min(my-13,ly),bottom:Math.max(my+13,ly+h)};
-          const offset = markerOffset(box,occupied,Math.max(2,top-14),Math.min(height-2,maxY+12),width);
-          if(!offset&&!orbRadius)return;
-          const [dx,dy]=offset||[0,0];
-          occupied.push({left:box.left+dx,right:box.right+dx,top:box.top+dy,bottom:box.bottom+dy});
-          return {mx:mx+dx,my:my+dy,lx:lx+dx,ly:ly+dy,w,h,ang,font,label,fill,stroke};
+          return place(lx,ly);
         };
         const drawMarker = marker => {
           if(!marker)return;
           const {mx,my,lx,ly,w,h,ang,font,label,fill,stroke}=marker;
-          ctx.save();
-          ctx.translate(mx, my);
-          ctx.rotate(ang);
-          ctx.fillStyle = fill;
-          ctx.strokeStyle = stroke;
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(11, 0); ctx.lineTo(-7, -7); ctx.lineTo(-4, 0); ctx.lineTo(-7, 7);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
+          if(ang!==null){
+            ctx.save();
+            ctx.translate(mx, my);
+            ctx.rotate(ang);
+            ctx.fillStyle = fill;
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(11, 0); ctx.lineTo(-7, -7); ctx.lineTo(-4, 0); ctx.lineTo(-7, 7);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
           ctx.save();
           ctx.font=font;
           ctx.fillStyle = "rgba(15, 23, 42, .88)";
@@ -937,19 +952,20 @@ function draw() {
         const answerMarkers=s.quizActive&&!s.mathPopup
           ?gameRuntime.answerOrbs.map(orb=>prepareMarker(orb.x,orb.y,String(orb.value),"#38bdf8","#082f49",orb.r))
           :[];
-        for (const e of gameRuntime.enemies) if (e.boss && e.hp > 0) drawMarker(prepareMarker(e.x,e.y,"👑 보스","#fb7185","#1b1020"));
-        for (const item of gameRuntime.items) if (item.type === "bossTreasure") drawMarker(prepareMarker(item.x,item.y,"👑 왕관","#facc15","#78350f"));
-        const evIcons = { merchant: ["🦝 상인", "#fde68a", "#78350f"], altar: ["⛩️ 제단", "#c4b5fd", "#2e1065"], treasure: ["🎁 보물", "#fcd34d", "#78350f"], secret: ["🌀 포털", "#93c5fd", "#1e3a8a"] };
         const waypoint=gameRuntime.v3?.world.waypoint();
         if(waypoint){
           const {name,color}=MAP_MARKERS[waypoint.type];
-          const marker=prepareMarker(waypoint.x,waypoint.y,'📍 '+name+' '+waypoint.direction+' · '+distanceText(waypoint.distance),color,'#172438');
-          drawMarker(marker);
-          if(!marker&&gameRuntime.isNearScreen(waypoint.x,waypoint.y,0)){
+          const label='📍 '+waypoint.name+' '+name+' · '+waypoint.direction+' '+distanceText(waypoint.distance);
+          const marker=prepareMarker(waypoint.x,waypoint.y,label,color,'#172438',0,waypoint.r);
+          if((!marker||marker.ang===null)&&gameRuntime.isNearScreen(waypoint.x,waypoint.y,0)){
             ctx.save();ctx.strokeStyle=color;ctx.lineWidth=3;
             ctx.beginPath();ctx.arc(gameRuntime.worldToScreenX(waypoint.x),gameRuntime.worldToScreenY(waypoint.y),waypoint.r+8,0,Math.PI*2);ctx.stroke();ctx.restore();
           }
+          drawMarker(marker);
         }
+        for (const e of gameRuntime.enemies) if (e.boss && e.hp > 0) drawMarker(prepareMarker(e.x,e.y,"👑 보스","#fb7185","#1b1020"));
+        for (const item of gameRuntime.items) if (item.type === "bossTreasure") drawMarker(prepareMarker(item.x,item.y,"👑 왕관","#facc15","#78350f"));
+        const evIcons = { merchant: ["🦝 상인", "#fde68a", "#78350f"], altar: ["⛩️ 제단", "#c4b5fd", "#2e1065"], treasure: ["🎁 보물", "#fcd34d", "#78350f"], secret: ["🌀 포털", "#93c5fd", "#1e3a8a"] };
         for (const ev of gameRuntime.v3?.content?.events || []) {
           if (ev.used || ev.id===waypoint?.id || gameRuntime.distance(ev, gameRuntime.player) > 1400) continue;
           const spec = evIcons[ev.type];
@@ -989,8 +1005,7 @@ function draw() {
           modeLabel = `🚪 ${v3Dungeon.room}번 방 · 다음 방 ${left}문항`;
           modeBorder = "#fde047";
         } else if (s.mode === "explore") {
-          const timePart = Number.isFinite(s.winTime) ? ` · ⏱️ ${fmtSec(s.winTime - s.time)}` : "";
-          modeLabel = `🧭 탐험 ${gameRuntime.v2.answers.length}/${gameRuntime.v2.config.target}문항${timePart}`;
+          modeLabel = gameRuntime.v2.exploreProgress();
         } else if (Number.isFinite(s.winTime)) {
           const remSec = s.winTime - s.time;
           modeLabel = `⏱️ 남은 ${fmtSec(remSec)}`;

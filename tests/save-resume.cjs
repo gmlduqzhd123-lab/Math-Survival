@@ -59,7 +59,7 @@ const snapshot=p=>p.evaluate(()=>({level:__game.state.level,score:__game.state.s
   await p.click('#startBtn');await p.locator('#newAdventureDialog').waitFor();assert.equal(await p.evaluate(()=>document.activeElement.id),'cancelNewAdventure');
   await p.keyboard.press('Enter');assert.equal(await p.locator('#newAdventureDialog').isVisible(),false);
   assert.equal(await p.evaluate(()=>localStorage.getItem('math-survival-3.saves.v1')),kept);
-  await p.click('#startBtn');await p.locator('#newAdventureDialog').waitFor();await p.click('#confirmNewAdventure');await p.waitForFunction(()=>__game.clock>300);await p.click('#pauseBtn');await p.click('#mainMenuBtn');assert.equal(await p.locator('#continueBox').isVisible(),false);
+  await p.click('#startBtn');await p.locator('#newAdventureDialog').waitFor();await p.click('#confirmNewAdventure');await p.waitForFunction(()=>__game.clock>300);await p.click('#pauseBtn');await require('./leave-adventure.cjs')(p);assert.equal(await p.locator('#continueBox').isVisible(),false);
   assert.deepEqual(errors,[]);results.push({name,passed:true});await context.close();
  }
  // Boss and dungeon modes keep their mode state.
@@ -70,7 +70,7 @@ const snapshot=p=>p.evaluate(()=>({level:__game.state.level,score:__game.state.s
   await p.click('#pauseBtn');await p.click('#saveExitBtn');await p.reload();await p.waitForFunction(()=>window.__game);await p.click('#continueBtn');await p.waitForFunction(run);
   const restored=await p.evaluate(()=>__game.enemies.filter(e=>e.boss).map(e=>({name:e.name,hp:Math.round(e.hp)})));
   assert.equal(restored.length,1);assert.equal(restored[0].name,boss);assert(restored[0].hp<=123,'boss health kept');
-  await p.click('#pauseBtn');await p.click('#mainMenuBtn');await require('./home-settings.cjs')(p);
+  await p.click('#pauseBtn');await require('./leave-adventure.cjs')(p);await require('./home-settings.cjs')(p);
   await p.selectOption('#mode','dungeon');await p.fill('#target','12');await p.locator('#target').dispatchEvent('input');await p.click('#startBtn');await p.waitForFunction(()=>__game.clock>300);
   for(let i=0;i<3;i++){await p.evaluate(()=>{const orb=__game.answerOrbs.find(x=>x.correct);__game.resolveAnswer(orb);});await p.click('#continueQuestion');}
   const room=await p.evaluate(()=>__game.v3.dungeon.room);assert.equal(room,2);

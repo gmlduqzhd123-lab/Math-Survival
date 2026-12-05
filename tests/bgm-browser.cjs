@@ -22,7 +22,7 @@ const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict
    await p.click('#muteBtn');assert(await p.evaluate(()=>__game.masterGain.gain.value>0&&!__game.muted));
    await p.evaluate(()=>{const input=document.getElementById('musicVolume');input.value='0.25';input.dispatchEvent(new Event('input',{bubbles:true}));});
    assert(Math.abs(await p.evaluate(()=>__game.musicGain.gain.value)-.03)<1e-6);
-   await p.click('#startBtn');await p.click('#pauseBtn');await p.click('#mainMenuBtn');await p.click('#startBtn');
+   await p.click('#startBtn');await p.click('#pauseBtn');await require('./leave-adventure.cjs')(p);await p.click('#startBtn');
    assert(await p.evaluate(()=>bgmFirst===__game.musicTimer&&bgmSource===__game.musicTimer.source&&bgmContext===__game.audioCtx&&__game.musicTimer.starts===1));
    await p.evaluate(()=>{__game.musicTimer.source.playbackRate.value=128;});await p.waitForTimeout(2600);
    assert(await p.evaluate(()=>__game.musicTimer.starts===1&&__game.musicTimer.source.loop&&__game.musicTimer.status==='playing'));

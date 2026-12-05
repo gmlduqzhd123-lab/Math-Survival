@@ -62,7 +62,7 @@ async function verifyRenderedFade(page) {
  await p.locator('#menuMusicFocus').check();await p.locator('#resumePlay').click();await p.waitForFunction(()=>__game.audioFocus.target===.38);
  await p.evaluate(()=>{__game.setBGMStyle('world');__game.setMuted(false);});assert(await p.evaluate(()=>__game.audioFocus.target===.38&&__game.worldSynth));await p.evaluate(()=>__game.setBGMStyle('mp3'));assert(await p.evaluate(()=>originalSource===__game.musicTimer.source));
  await p.evaluate(()=>__game.audioCtx.close());await p.locator('#pauseBtn').click();await p.waitForFunction(()=>__game.audioCtx.state==='running'&&__game.audioFocus.target===.38);
- await p.locator('#mainMenuBtn').click();await p.waitForFunction(()=>__game.audioFocus.target===1);
+ await require('./leave-adventure.cjs')(p);await p.waitForFunction(()=>__game.audioFocus.target===1);
  await p.locator('#homeSettings > summary').click();await p.locator('#homeMusicFocus').uncheck();await p.reload();await p.waitForFunction(()=>window.__game);assert.equal(await p.locator('#homeMusicFocus').isChecked(),false);
  assert.deepEqual(errors,[]);console.log(`PASS audio focus ${engine} ${width}: ramp, source continuity, recording/world music, mute, zero volume, option, device recovery`);await c.close();
  }}finally{await b.close();}

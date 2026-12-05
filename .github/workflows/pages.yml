@@ -65,6 +65,7 @@ jobs:
           ENGINES=chromium node tests/learning-continuity.cjs
           ENGINES=chromium node tests/audio-focus-browser.cjs
           ENGINES=chromium node tests/gameplay-review.cjs
+          ENGINES=chromium node tests/classroom-followup.cjs
           node tests/home-exit.cjs
           node tests/ui-ux-browser.cjs
       - run: npm run build
@@ -104,6 +105,7 @@ jobs:
           node tests/learning-continuity.cjs
           node tests/audio-focus-browser.cjs
           node tests/gameplay-review.cjs
+          node tests/classroom-followup.cjs
   deploy:
     needs: [verify, mobile-webkit]
     runs-on: ubuntu-latest

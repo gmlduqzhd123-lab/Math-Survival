@@ -395,7 +395,17 @@ v2.setInput(input);
 
     const newAdventure = document.getElementById("newAdventureDialog");
     const cancelNewAdventure = document.getElementById("cancelNewAdventure");
+    const confirmNewAdventure = document.getElementById("confirmNewAdventure");
     let proposedAdventure = null;
+    const confirmAdventureChange=(proposal,title,help,confirmLabel,cancelLabel)=>{
+      proposedAdventure=proposal;
+      document.getElementById("newAdventureTitle").textContent=title;
+      document.getElementById("newAdventureHelp").textContent=help;
+      confirmNewAdventure.textContent=confirmLabel;
+      cancelNewAdventure.textContent=cancelLabel;
+      newAdventure.showModal();
+      cancelNewAdventure.focus();
+    };
     const beginAdventure = (override, session, tutorial) => {
       v2.playUI.startFullscreen();
       resetGame(undefined, override, session, tutorial);
@@ -406,39 +416,46 @@ v2.setInput(input);
       if (override ? validateConfig(override, curriculum).length : !v2.validate()) return;
       const saved = v2.pendingSave(next);
       if (!saved) { beginAdventure(next, v2.savedSession(next), tutorial); return; }
-      proposedAdventure = {override:next, session:saved.v2.sessionId, opener:document.activeElement, tutorial};
-      document.getElementById("newAdventureTitle").textContent = next?.assignmentId ? "과제를 다시 시작할까요?" : "저장한 모험을 바꿀까요?";
-      document.getElementById("newAdventureHelp").textContent = next?.assignmentId ? "이 과제에서 저장한 진행 위치를 처음부터 시작해요." : "새로 시작하면 이 번호로 저장한 모험을 이어할 수 없어요.";
-      newAdventure.showModal();
-      cancelNewAdventure.focus();
+      const [title,help]=next?.reviewRun?["오답 복습을 다시 시작할까요?","이 번호로 저장한 복습의 진행 위치를 처음부터 시작해요."]:
+        next?.assignmentId?["과제를 다시 시작할까요?","이 과제에서 저장한 진행 위치를 처음부터 시작해요."]:
+        ["저장한 모험을 바꿀까요?","새로 시작하면 이 번호로 저장한 모험을 이어할 수 없어요."];
+      confirmAdventureChange({override:next,session:saved.v2.sessionId,opener:document.activeElement,tutorial},title,help,"새로 시작","돌아가기");
     };
     document.getElementById("startBtn").addEventListener("click", () => runtime.startNewRun());
-    document.getElementById("restartBtn").addEventListener("click", () => runtime.startNewRun());
+    document.getElementById("restartBtn").addEventListener("click", () => runtime.startNewRun(v2.config.reviewRun?v2.config:undefined));
     cancelNewAdventure.addEventListener("click", () => newAdventure.close());
     newAdventure.addEventListener("close", () => {
       if (newAdventure.open) return;
       proposedAdventure?.opener?.focus();
       proposedAdventure = null;
     });
-    document.getElementById("confirmNewAdventure").addEventListener("click", () => {
+    confirmNewAdventure.addEventListener("click", () => {
       if (!proposedAdventure) return;
-      const {override, session, opener, tutorial} = proposedAdventure;
+      const {override,session,opener,tutorial,leave} = proposedAdventure;
       proposedAdventure = null;
       newAdventure.close();
+      if(leave){returnToMainMenu();return;}
       if (v2.savedSession(override) !== session) { opener?.focus(); runtime.startNewRun(override,{tutorial}); return; }
       beginAdventure(override, session, tutorial);
     });
-    mainMenuBtn.addEventListener("click", returnToMainMenu);
+    mainMenuBtn.addEventListener("click",()=>{
+      if(newAdventure.open||!state.running)return;
+      confirmAdventureChange({leave:true,opener:mainMenuBtn},"저장 없이 나갈까요?",
+        "나가기 전에 이 판을 저장하려면 ‘저장하고 나가기’를 눌러 주세요.","저장 없이 나가기","취소");
+    });
     // If the browser refuses to store the run, stay in the game rather than lose it.
     document.getElementById("saveExitBtn").addEventListener("click", () => {
-      if(returnToMainMenu({save:true}))showToast("모험을 저장했어요. 첫 화면의 ‘이어하기’로 계속할 수 있어요.");
+      const label=v2.config.reviewRun?'오답 복습 이어하기':v2.config.assignmentId?'과제 이어하기':'이어하기';
+      if(returnToMainMenu({save:true}))showToast("첫 화면의 ‘"+label+"’로 계속할 수 있어요.");
     });
-    document.getElementById("continueBtn").addEventListener("click", () => {
-      const save=v2.pendingSave();if(!save){v2.refreshContinue();return;}
+    const continueSaved=save=>{
+      if(!save){v2.refreshContinue();return;}
       // Boss order and the camera start from the saved map, so the hidden selects follow the save.
       mapSelect.value=save.v2.config.map;difficultyEl.value=save.v2.config.combat;mapSelect.dispatchEvent(new Event("change",{bubbles:true}));
       v2.playUI.startFullscreen();resetGame(save);
-    });
+    };
+    document.getElementById("continueBtn").addEventListener("click",() => continueSaved(v2.pendingSave()));
+    document.getElementById("continueReviewBtn").addEventListener("click",() => continueSaved(v2.pendingReviewSave()));
     // Closing the tab or switching apps keeps the run so it can be continued from the first screen.
     window.addEventListener("pagehide", () => v2.saveRun());
     document.addEventListener("visibilitychange", () => {if(document.hidden)v2.saveRun();});
@@ -447,7 +464,7 @@ v2.setInput(input);
     // the page did not open, so a goodbye screen tells the student the tab can be closed.
     const exitPanel = document.getElementById("exitPanel");
     document.getElementById("exitAppBtn").addEventListener("click", () => {
-      v2.saveRun();v2.playUI.exitFullscreen();document.getElementById("exitSaved").hidden=!v2.pendingSave();
+      v2.saveRun();v2.playUI.exitFullscreen();document.getElementById("exitSaved").hidden=!v2.pendingSave()&&!v2.pendingReviewSave();
       startPanel.classList.add("hidden");exitPanel.classList.remove("hidden");
       setTimeout(() => {try{window.close();}catch{}}, 150);
       document.getElementById("exitBackBtn").focus();

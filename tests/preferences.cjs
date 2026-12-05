@@ -41,7 +41,7 @@ const out='test-results/preferences';fs.mkdirSync(out,{recursive:true});
      assert.deepEqual(cadence,{answered:true,tooEarly:false,nextQuestion:true,running:true,interval:30000},`${engine} ${name} ${mode} question interval`);
     }
     if(mode==='survival')await p.screenshot({path:`${out}/${engine}-${name}-game.png`});
-    if(!await p.locator('#playMenu').isVisible())await p.locator('#pauseBtn').tap();await p.locator('#mainMenuBtn').tap();
+    if(!await p.locator('#playMenu').isVisible())await p.locator('#pauseBtn').tap();await require('./leave-adventure.cjs')(p,'tap');
    }
    assert.deepEqual(errors,[]);results.push({engine,name,width,height,pass:true});console.log('PASS preferences '+engine+' '+name);await context.close();
   }

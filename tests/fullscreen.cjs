@@ -23,7 +23,7 @@ const isFull=p=>p.evaluate(()=>!!document.fullscreenElement);
   await p.screenshot({path:`${out}/${name}-menu.png`});
   await p.locator('#fullscreenBtn').click();await p.waitForFunction(()=>!document.fullscreenElement);
   await p.waitForFunction(()=>document.querySelector('#fullscreenBtn').textContent==='⛶ 전체화면');assert(await p.locator('#playMenu').isVisible());
-  await p.locator('#mainMenuBtn').click();await p.locator('#startBtn').click();await p.waitForFunction(()=>__game.clock>200);
+  await require('./leave-adventure.cjs')(p);await p.locator('#startBtn').click();await p.waitForFunction(()=>__game.clock>200);
   await p.waitForTimeout(150);assert.equal(await isFull(p),false);
   await p.locator('#pauseBtn').click();await p.locator('#fullscreenBtn').click();await p.waitForFunction(()=>!!document.fullscreenElement);
   assert.equal(JSON.parse(await p.evaluate(()=>localStorage.getItem('math-survival.ui.v1'))).fullscreen,true);

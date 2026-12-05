@@ -3,10 +3,10 @@ export function installInput(r) {
   let pointer = null, dashPointer = null;
   let choiceEnterHeld = false;
   const choicePanel = () => {
-    const menu=document.getElementById('playMenu');
-    if(menu?.open)return menu;
     const newAdventure=document.getElementById('newAdventureDialog');
     if(newAdventure?.open)return newAdventure;
+    const menu=document.getElementById('playMenu');
+    if(menu?.open)return menu;
     if(!r.state.running){
       const exit=document.getElementById('exitPanel');
       if(exit&&!exit.classList.contains('hidden'))return exit;
@@ -116,7 +116,7 @@ export function installInput(r) {
       if(key==='enter'){choiceEnterHeld=true;if(e.repeat)return;}
       navigateChoice(panel,key);return;
     }
-    if(!r.state.running)return;
+    if(panel?.id==='newAdventureDialog'||!r.state.running)return;
     if(key===' '&&e.target?.closest?.('button,summary'))return;
     if(e.repeat && ['p','e','escape'].includes(key)) return;
     if(key==='escape'&&r.state.merchantOpen){e.preventDefault();r.v3?.content?.closeShop?.();return;}

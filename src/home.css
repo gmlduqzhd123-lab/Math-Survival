@@ -81,8 +81,11 @@
 .recentStudentChip.on{background:#e5f4d8;border-color:#2e7d3a;color:#1f5a35}
 .recentStudentChip.clear{background:#f5f0e4;border-color:#c6bfb0;color:#5c5442}
 /* Continue a saved run: sits above the start button only while a save exists for this number. */
-#continueBox{display:flex;flex-direction:column;gap:6px;margin:2px 0 6px;padding:10px;border:3px solid #2f4a2e;border-radius:18px;background:#fff6d8}
-#continueBox[hidden]{display:none}
+.continueBox{display:flex;flex-direction:column;gap:6px;margin:2px 0 6px;padding:10px;border:3px solid #2f4a2e;border-radius:18px;background:#fff6d8}
+.continueBox[hidden]{display:none}
+#reviewContinueBox{border-width:2px;background:#f4f7ed}
+#reviewContinueBox button{width:100%;min-height:44px}
+#reviewContinueInfo{margin:0;color:#355548;font-size:.85rem}
 #startPanel #continueBtn{min-height:56px;border:3px solid #8a5a12;border-radius:14px;background:#f2b33d linear-gradient(#f6c25a,#e9a42c);color:#3b2605;font-size:clamp(21px,5.6vw,26px);font-weight:850;box-shadow:0 5px 0 #8a5a12}
 #startPanel #quickStart #startBtn.with-saved-run{min-height:46px;border:2px solid #56764d;background:#eef4e7;color:#24452c;font-size:1rem;box-shadow:0 2px 0 #56764d}
 #newAdventureDialog{width:min(420px,calc(100% - 32px));max-height:calc(100% - 24px);overflow:auto;padding:clamp(14px,4vw,24px);border:2px solid #8da788;border-radius:20px;background:#fffdf1;color:#203a2c;line-height:1.55}

@@ -36,7 +36,7 @@ async function submit(page){const answer=await page.evaluate(()=>__game.state.pr
    await page.waitForTimeout(180);
    const second=await submit(page);
    assert(second>=150&&second<first,'new question did not reset duration');
-   await page.locator('#popupContinue').tap();await clearRewards(page);await page.locator('#pauseBtn').tap();await page.locator('#mainMenuBtn').tap();
+   await page.locator('#popupContinue').tap();await clearRewards(page);await page.locator('#pauseBtn').tap();await require('./leave-adventure.cjs')(page,'tap');
    await page.locator('#startBtn').tap();await page.waitForTimeout(180);
    const restart=await submit(page);
    assert.equal(await page.evaluate(()=>__game.v2.answers.length),1,'restart kept prior answers');

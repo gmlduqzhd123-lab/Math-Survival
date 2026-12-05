@@ -25,7 +25,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   assert.deepEqual(errors,[]);reports.push({name,...result});await context.close();
  }
  const p=await b.newPage();await p.addInitScript(data=>localStorage.setItem('math-survival-3.progress.v1',JSON.stringify(data)),require('./v3-fixture.cjs'));await p.goto((process.env.GAME_URL||'http://127.0.0.1:4173/Math-Survival/')+'?qa=1');await p.waitForFunction(()=>window.__game);await require('./home-settings.cjs')(p);
- for(const key of ['forest','desert','library','ocean','clockwork','sky']){await p.selectOption('#mapSelect',key);await p.click('#startBtn');assert(await p.evaluate(key=>{const r=__game;r.state.paused=true;r.draw();return r.v3.world.active&&r.v3.world.layout.key===key&&r.v3.world.sites.length===9;},key));await p.keyboard.press('Escape');await p.click('#mainMenuBtn');}
+ for(const key of ['forest','desert','library','ocean','clockwork','sky']){await p.selectOption('#mapSelect',key);await p.click('#startBtn');assert(await p.evaluate(key=>{const r=__game;r.state.paused=true;r.draw();return r.v3.world.active&&r.v3.world.layout.key===key&&r.v3.world.sites.length===9;},key));await p.keyboard.press('Escape');await require('./leave-adventure.cjs')(p);}
  await p.selectOption('#mode','dungeon');await p.click('#startBtn');assert(await p.evaluate(()=>__game.v3.dungeon.active&&!__game.v3.world.active&&__game.state.worldW===1000&&__game.v3.world.sites.length===0));
  fs.writeFileSync('test-results/world/report.json',JSON.stringify(reports,null,2));console.log('PASS nine regions, four site rewards, no duplicate payout, secret travel, six worlds, dungeon and map guide on desktop/phone/tablet');
  }finally{await b.close();}

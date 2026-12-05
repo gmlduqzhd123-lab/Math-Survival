@@ -46,16 +46,63 @@ const STRATEGY_HINTS={
 export function strategyHint(problem){
  return STRATEGY_HINTS[problem?.type]||'문제에서 구하려는 값과 주어진 수의 관계를 차례대로 정리해 보세요.';
 }
-export function createMathCombat(r){const ledger=new RewardLedger();let popup=false,returnPaused=false,lastPopupCorrect=false;
- function start(config){ledger.clear();popup=config.questionMode==='popup';r.state.mathEnergy=0;r.state.mathRewards=0;hide();}
+export function createMathCombat(r){const ledger=new RewardLedger();let popup=false,returnPaused=false;
+ function start(config){ledger.clear();popup=config.questionMode==='popup'&&config.gameMode!=='dungeon';r.state.mathEnergy=0;r.state.mathRewards=0;hide();}
  function hide(){const panel=document.getElementById('mathPopup');if(panel)panel.hidden=true;r.state.mathPopup=false;}
  function damage(e,amount){e.hp=bossDamage(e.hp,amount,e.mathShield||0);}
  function attachBoss(e){if(e.mathShield==null){e.mathShield=2+(e.midBoss?0:1);e.maxMathShield=e.mathShield;}}
  function award(problem,correct){if(!ledger.claim(problem.instanceId))return false;if(correct){const energy=energyReward(true,r.v3.weapons.passives.energy);r.state.mathEnergy=Math.min(100,r.state.mathEnergy+energy);r.state.mathRewards++;r.v3?.content?.addGold?.((r.state.combo||0)>=3?5:3);for(const boss of r.enemies)if(boss.boss&&boss.mathShield>0){boss.mathShield--;if(!boss.mathShield)r.showToast('수학 보호막 해제!');}}return true;}
- function present(problem){if(!popup||r.state.mode==='explore')return;const panel=document.getElementById('mathPopup');returnPaused=r.state.paused;r.state.mathPopup=true;r.state.paused=true;r.v2.clearInput();panel.hidden=false;document.getElementById('popupQuestion').textContent=problem.text;renderQuestionVisual(problem,document.getElementById('popupVisual'));const explainEl=document.getElementById('popupExplain');explainEl.textContent='문제를 푸는 동안 전투 시간이 멈춥니다.';delete explainEl.dataset.result;const hintBtn=document.getElementById('popupHint');if(hintBtn)hintBtn.textContent='💡 힌트 보기';document.getElementById('popupOptions').replaceChildren();for(const value of problem.options){const button=document.createElement('button');button.textContent=value;button.addEventListener('click',()=>{if(!r.state.mathPopup||!r.state.quizActive)return;button.dataset.chosen='1';lastPopupCorrect=r.v2.isCorrect(value,problem.answer);r.state.paused=false;r.resolveAnswer({value,correct:lastPopupCorrect,explain:problem.explain});explainEl.textContent=(lastPopupCorrect?'✅ 정답! ':'💡 오답 · ')+problem.explain;explainEl.dataset.result=lastPopupCorrect?'correct':'wrong';});document.getElementById('popupOptions').append(button);}document.querySelector('#popupOptions button')?.focus();}
- function afterAnswer(){if(!r.state.mathPopup)return false;for(const button of document.querySelectorAll('#popupOptions button')){button.disabled=true;if(r.state.problem&&r.v2.isCorrect(button.textContent,r.state.problem.answer))button.dataset.state='correct';else if(button.dataset.chosen==='1')button.dataset.state='wrong';}r.state.explanationPending=true;r.state.paused=true;document.getElementById('popupContinue').hidden=false;document.getElementById('popupContinue').focus();return true;}
+ function present(problem){
+  if(!popup)return;
+  const s=r.state,study=s.mode==='explore';
+  returnPaused=s.paused;s.mathPopup=true;s.paused=true;r.v2.clearInput();
+  document.getElementById('mathPopup').hidden=false;
+  document.getElementById('popupQuestion').textContent=problem.text;
+  renderQuestionVisual(problem,document.getElementById('popupVisual'));
+  document.getElementById('popupProgress').textContent=study?r.v2.exploreProgress():'수학 휴식 시간 · 전투와 타이머가 멈췄어요';
+  document.getElementById('popupHint').textContent='💡 힌트 보기';
+  document.getElementById('popupContinue').hidden=true;
+  const explain=document.getElementById('popupExplain'),options=document.getElementById('popupOptions');
+  explain.textContent='';delete explain.dataset.result;
+  options.replaceChildren(...problem.options.map(value=>{
+   const button=document.createElement('button');button.textContent=value;
+   button.addEventListener('click',()=>{
+    if(!s.running||!s.mathPopup||!s.quizActive)return;
+    const correct=r.v2.isCorrect(value,problem.answer);
+    s.paused=false;
+    r.resolveAnswer({value,correct,explain:problem.explain});
+    if(s.quizActive){s.paused=true;return;}
+    explain.textContent=(correct?'✅ 정답! ':'💡 오답 · ')+problem.explain;
+    explain.dataset.result=correct?'correct':'wrong';
+   });
+   return button;
+  }));
+  options.firstElementChild?.focus();
+ }
+ function afterAnswer(){
+  const s=r.state;if(!s.mathPopup)return false;
+  const response=r.v2.answers.at(-1),problem=s.problem;
+  for(const button of document.querySelectorAll('#popupOptions button')){
+   button.disabled=true;
+   if(problem&&r.v2.isCorrect(button.textContent,problem.answer))button.dataset.state='correct';
+   else if(response?.instanceId===problem?.instanceId&&response?.selected===button.textContent)button.dataset.state='wrong';
+  }
+  s.explanationPending=true;s.paused=true;
+  const next=document.getElementById('popupContinue');
+  next.textContent=s.mode==='explore'
+   ?r.v2.answers.length>=r.v2.config.target?'해설 확인 · 결과 보기':'해설 확인 · 다음 문제'
+   :'해설 확인 · 전투 계속';
+  next.hidden=false;next.focus();return true;
+ }
  function hint(){if(!r.state.running||!r.state.quizActive||!r.state.problem)return;const p=r.state.problem,target=document.getElementById(r.state.mathPopup?'popupExplain':'explanation');if((p.hintStep||0)<1){p.hintStep=1;p.hintUsed=true;target.textContent='💡 힌트: '+strategyHint(p);const hintBtn=document.getElementById('popupHint');if(r.state.mathPopup&&hintBtn)hintBtn.textContent='💡 풀이 보기';}else{p.hintStep=2;p.hintUsed=true;r.state.hintUntil=r.gameNow()+6000;target.textContent='💡 풀이: '+p.explain;}}
- function mount(){const panel=document.createElement('section');panel.id='mathPopup';panel.className='panel hiddenPopup';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','popupQuestion');panel.innerHTML='<div class="card"><h2 id="popupQuestion"></h2><div id="popupVisual" hidden></div><p>수학 휴식 시간 · 전투와 타이머가 멈췄어요</p><p class="answerKeyHint">방향키로 답 고르기 · Enter로 선택</p><div id="popupOptions" class="grid"></div><button id="popupHint">💡 힌트 보기</button><p id="popupExplain" role="status"></p><button id="popupContinue" hidden>해설 확인 · 전투 계속</button></div>';document.body.append(panel);document.getElementById('popupHint').addEventListener('click',hint);document.getElementById('popupContinue').addEventListener('click',()=>{if(!r.state.mathPopup)return;hide();r.state.explanationPending=false;r.state.paused=returnPaused||r.state.levelUpPending||r.state.merchantOpen||r.v2.playUI.isOpen;document.getElementById('popupContinue').hidden=true;if(r.state.levelUpQueue>0&&!r.state.levelUpPending)r.openLevelUpPanel();});
+ function continuePopup(){
+  const s=r.state;if(!s.mathPopup||!s.explanationPending)return;
+  hide();document.getElementById('popupContinue').hidden=true;
+  if(s.mode==='explore'){r.v2.continueExplore();return;}
+  s.explanationPending=false;s.paused=returnPaused||s.levelUpPending||s.merchantOpen||r.v2.playUI.isOpen;
+  if(s.levelUpQueue>0&&!s.levelUpPending)r.openLevelUpPanel();
+ }
+ function mount(){const panel=document.createElement('section');panel.id='mathPopup';panel.className='panel hiddenPopup';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','popupQuestion');panel.innerHTML='<div class="card"><h2 id="popupQuestion"></h2><div id="popupVisual" hidden></div><p id="popupProgress"></p><p class="answerKeyHint">방향키로 답 고르기 · Enter로 선택</p><div id="popupOptions" class="grid"></div><button id="popupHint">💡 힌트 보기</button><p id="popupExplain" role="status"></p><button id="popupContinue" hidden>해설 확인 · 전투 계속</button></div>';document.body.append(panel);document.getElementById('popupHint').addEventListener('click',hint);document.getElementById('popupContinue').addEventListener('click',continuePopup);
  const button=document.createElement('button');button.id='mathHintBtn';button.textContent='💡 수학 힌트·해설';button.addEventListener('click',hint);document.getElementById('gameDetails').append(button);
  }
  return {start,award,present,afterAnswer,mount,hide,hint,damage,attachBoss,ledger,get popup(){return popup;}};

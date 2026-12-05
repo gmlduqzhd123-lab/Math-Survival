@@ -169,6 +169,17 @@ async function markersAndWaypoint(browser,watch){
   const resumed=await page.evaluate(()=>__game.v3.world.waypoint());
   assert.equal(resumed.id,id);
   assert(resumed.distance<before-10);
+  const nearLabel=await page.evaluate(()=>{
+   const game=__game,point=game.v3.world.waypoint(),ctx=game.ctx,fillText=ctx.fillText,labels=[];
+   game.player.x=point.x-90;game.player.y=point.y+24;game.updateCamera();
+   ctx.fillText=function(text,...args){if(String(text).startsWith('📍'))labels.push(String(text));return fillText.call(this,text,...args);};
+   try{game.draw();}finally{ctx.fillText=fillText;}
+   return {visible:game.isNearScreen(point.x,point.y,0),name:point.name,labels};
+  });
+  assert(nearLabel.visible);
+  assert(nearLabel.labels.some(label=>label.includes(nearLabel.name)&&label.includes('보물방')&&label.includes('약 90칸')),JSON.stringify(nearLabel));
+  await page.evaluate(()=>{const game=__game,point=game.v3.world.waypoint();game.player.x=point.x;game.player.y=point.y;game.updateCamera();});
+  await page.waitForFunction(()=>!__game.v3.world.waypoint());
  }finally{await context.close();}
 }
 

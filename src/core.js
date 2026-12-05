@@ -557,7 +557,10 @@ function loop(now) {
       gameRuntime.v3?.battle.frame(now-gameRuntime.last);
       gameRuntime.accumulator += Math.min(100, now - gameRuntime.last); gameRuntime.last = now;
       while (gameRuntime.accumulator >= 1000/60) {
-        if (gameRuntime.state.running && !gameRuntime.state.paused) { gameRuntime.clock += 1000/60; gameRuntime.update(1000/60, gameRuntime.gameNow()); }
+        if(gameRuntime.state.running){
+          if(!gameRuntime.state.paused){gameRuntime.clock+=1000/60;gameRuntime.update(1000/60,gameRuntime.gameNow());}
+          else if(gameRuntime.state.mathPopup)gameRuntime.v2.tickTimedStudy(1000/60);
+        }
         gameRuntime.accumulator -= 1000/60;
       }
       gameRuntime.tutorial?.tick();

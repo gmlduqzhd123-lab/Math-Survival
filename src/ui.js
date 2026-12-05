@@ -205,6 +205,13 @@ function completeMission() {
     }
 
 function updateMissionUI() {
+      const progress=gameRuntime.state.mode==="explore"?gameRuntime.v2.exploreProgress():"";
+      if(progress){
+        if(gameRuntime.missionInfo.textContent!==progress)gameRuntime.missionInfo.textContent=progress;
+        const popup=gameRuntime.state.mathPopup&&document.getElementById('popupProgress');
+        if(popup&&popup.textContent!==progress)popup.textContent=progress;
+        return;
+      }
       if (!gameRuntime.state.mission) {
         gameRuntime.missionInfo.textContent = "🎯 새 미션 준비 중";
         return;
@@ -247,11 +254,14 @@ function openLevelUpPanel(savedTitles) {
         btn.className = "upgradeBtn";
         const badgeCls = option.badgeKind === "new" ? " is-new" : option.badgeKind === "synergy" ? " is-synergy" : option.badgeKind === "break" ? " is-break" : "";
         const changes=option.changes?.filter(Boolean).map(change=>`<span class="upgradeChange">${change}</span>`).join('')||'';
-        btn.innerHTML = `${option.badge ? `<span class="cardBadge${badgeCls}">${option.badge}</span>` : ""}<span class="emoji">${option.sprite?spriteMarkup(option.sprite):option.emoji}</span><span class="title">${option.title}</span><span class="desc">${option.desc}</span>${changes}${option.tip?`<span class="tip">✨ ${option.tip}</span>`:""}`;
+        const badge=option.badge?`<span class="cardBadge${badgeCls}">${option.badge}</span>`:"";
+        const icon=option.sprite?spriteMarkup(option.sprite):option.emoji;
+        btn.innerHTML = `<span class="upgradeHeading">${badge}<span class="emoji">${icon}</span><span class="title">${option.title}</span></span><span class="desc">${option.desc}</span>${changes}${option.tip?`<span class="tip">✨ ${option.tip}</span>`:""}`;
         btn.addEventListener("click", () => gameRuntime.chooseUpgrade(option));
         gameRuntime.upgradeChoices.appendChild(btn);
       });
-      gameRuntime.upgradeChoices.querySelector('button')?.focus();
+      gameRuntime.upgradeChoices.closest('.levelCard').scrollTop=0;
+      gameRuntime.upgradeChoices.querySelector('button')?.focus({preventScroll:true});
 
       gameRuntime.showToast(`Lv.${gameRuntime.state.level} 달성! 성장 카드를 선택하세요.`);
       gameRuntime.sfx("level");

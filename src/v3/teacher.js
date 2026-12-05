@@ -76,7 +76,7 @@ export function mountTeacher(r,curriculum,configFromUI){const $=id=>document.get
   $('autoLevel').checked=task.auto;
   $('mode').dispatchEvent(new Event('change',{bubbles:true}));
   const unitName=task.unit==='all'?'선택 영역 전체':curriculum.grades.flatMap(g=>g.units).find(u=>u.id===task.unit)?.name||task.unit;
-  $('taskStatus').textContent=`📌 선생님 과제 · ${task.grade}학년 ${unitName} · 목표 ${task.target}문항 · ${task.limit?'제한 '+task.limit+'초':'시간 무제한'}`;
+  $('taskStatus').textContent=`📌 선생님 과제 · ${task.grade}학년 ${unitName} · 목표 ${task.target}문항 · ${task.limit?'제한 '+task.limit+'초':'시간 무제한'} · ${task.questionMode==='popup'?'문제 팝업':'답안 버튼'}`;
   return task;
  }catch(e){$('taskStatus').textContent='과제 링크를 적용하지 않았습니다. '+e.message;return null;}
 }

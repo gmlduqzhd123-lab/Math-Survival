@@ -52,7 +52,7 @@ const setStudent=async (page,number)=>{
     if(index===1){
      const pending=await first.evaluate(()=>__game.state.problem.conceptId);
      await first.locator('#pauseBtn').click();await first.locator('#saveExitBtn').click();
-     await first.reload();await first.waitForFunction(()=>window.__game);await first.locator('#continueBtn').click();
+     await first.reload();await first.waitForFunction(()=>window.__game);await first.locator('#continueReviewBtn').click();
      assert.equal(await first.evaluate(()=>__game.state.problem.conceptId),pending);
     }
    }

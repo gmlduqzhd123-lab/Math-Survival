@@ -259,7 +259,7 @@ fs.mkdirSync(out, { recursive: true });
 
       // Return to home, verify #masteryDashboard quick practice button, then test #mathPopup number keys
       await p.click('#pauseBtn');
-      await p.click('#mainMenuBtn');
+      await require('./leave-adventure.cjs')(p);
       if (!await p.locator('#homeExtras').evaluate(e => e.open)) await p.click('#homeExtras > summary');
       if (!await p.locator('#recordManager').evaluate(e => e.open)) await p.click('#recordManager > summary');
       assert(await p.locator('#learningTrend .streakStrip').isVisible(), `${engine}: streakStrip visible`);
@@ -268,7 +268,7 @@ fs.mkdirSync(out, { recursive: true });
       await p.waitForFunction(() => __game.state.running && __game.v2.config.mode === 'explore');
 
       await p.click('#pauseBtn');
-      await p.click('#mainMenuBtn');
+      await require('./leave-adventure.cjs')(p);
       await require('./home-settings.cjs')(p);
       await p.selectOption('#mode', 'survival');
       await p.selectOption('#questionMode', 'popup');

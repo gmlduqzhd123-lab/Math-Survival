@@ -116,6 +116,24 @@ body.reduce-motion #questionBox.newQuestion{animation:none}
 .upgradeBtn .cardBadge.is-new{background:#dcefff;color:#12457a;border-color:#8bb9e6}
 .upgradeBtn .cardBadge.is-synergy{background:#fff0c8;color:#7a4308;border-color:#e0ad48}
 .upgradeBtn .cardBadge.is-break{background:#fde7d8;color:#8a2f1f;border-color:#e09a84}
+.upgradeBtn .upgradeHeading{display:block}
+@media (orientation:landscape) and (max-height:420px) and (min-width:530px){
+ #levelUpPanel{padding:8px}
+ #levelUpPanel .levelCard{width:min(880px,100%);max-height:calc(100dvh - 16px);margin:auto;padding:8px 10px;border-radius:18px}
+ #levelUpPanel h2{font-size:20px;line-height:1.2;margin:0 0 2px}
+ #levelUpPanel .subtitle,#levelUpPanel .choiceHint{margin:0;font-size:12px;line-height:1.25}
+ #levelUpPanel .levelUpStatus{gap:3px;margin:3px 0;font-size:11px;line-height:1.2}
+ #levelUpPanel .levelUpStatus span{padding:1px 6px}
+ #levelUpPanel .upgradeGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:5px 0 4px}
+ #levelUpPanel .upgradeBtn{display:grid;align-content:start;line-height:1.25;min-height:44px;min-width:0;padding:6px;border-radius:14px;box-shadow:0 3px 0 #aac4a5}
+ #levelUpPanel .upgradeHeading{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;column-gap:5px;margin-bottom:3px}
+ #levelUpPanel .cardBadge{grid-column:2;justify-self:start;margin:0 0 1px;padding:0 4px;font-size:10px}
+ #levelUpPanel .emoji{grid-column:1;grid-row:1 / span 2;font-size:23px;line-height:1;margin:0}
+ #levelUpPanel .emoji .spriteIcon{width:30px;height:30px}
+ #levelUpPanel .title{grid-column:2;font-size:14px;line-height:1.2;margin:0;text-align:left}
+ #levelUpPanel .desc{font-size:13px;line-height:1.25}
+ #levelUpPanel .upgradeChange,#levelUpPanel .tip{font-size:12px;line-height:1.2;margin-top:3px;padding:1px 4px}
+}
 .merchantStats{margin:4px 0 8px;padding:6px 10px;border-radius:12px;background:#eef5ec;border:1px solid #c4d6cd;font-size:14px;font-weight:750;color:var(--ink-forest,#2f4a2e);text-align:center}
 #merchantPopup .catalogGrid button{line-height:1.35;font-size:15px}
 #merchantPopup .catalogGrid button small{display:block;margin-top:4px;font-size:12px;font-weight:700;color:#6c4e18}

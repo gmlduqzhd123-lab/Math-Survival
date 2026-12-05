@@ -1,20 +1,23 @@
 import {PETS,MAP_EVENTS} from './v3/content-data.js';
 import {NEW_WEAPONS,LEGACY_WEAPONS,PASSIVES} from './v3/weapons-data.js';
 import {MONSTERS} from './v3/monsters.js';
-// One ordinary run per student. Assignments have their own keys for each student and link.
+// Ordinary runs, assignments and reviews have separate slots for each student.
 // Learning records stay in storage.js; this only keeps what is needed to continue a run.
 export const SAVE_KEY='math-survival-3.saves.v1',SAVE_VERSION=1;
 export const ASSIGNMENT_SAVE_PREFIX=SAVE_KEY+'.task.';
+export const REVIEW_SAVE_PREFIX=SAVE_KEY+'.review.';
 // Browser input, camera and ordinary pause menus are rebuilt; questions and rewards are retained.
 const TRANSIENT=['running','paused','map','cameraX','cameraY','merchantOpen','dashRequested'];
 const encode=value=>JSON.stringify(value,(k,v)=>typeof v==='number'&&!Number.isFinite(v)?(v>0?'Infinity':v<0?'-Infinity':null):v);
 const decode=text=>JSON.parse(text,(k,v)=>v==='Infinity'?Infinity:v==='-Infinity'?-Infinity:v);
-export const slotFor=(studentNo,assignmentId)=>{
+export const slotFor=(studentNo,assignmentId,review=false)=>{
  const student=studentNo?String(studentNo):'guest';
+ if(review===true)return student+':review:'+(assignmentId||'');
  return assignmentId?student+':'+assignmentId:student;
 };
 const storageKeyFor=slot=>{
  if(/^(guest|[1-9][0-9]?)$/.test(slot))return SAVE_KEY;
+ if(/^(guest|[1-9][0-9]?):review:[a-z0-9_-]{0,100}$/.test(slot))return REVIEW_SAVE_PREFIX+slot;
  if(/^(guest|[1-9][0-9]?):[a-z0-9_-]{1,100}$/.test(slot))return ASSIGNMENT_SAVE_PREFIX+slot;
  return null;
 };

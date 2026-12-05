@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSaves,SAVE_KEY,ASSIGNMENT_SAVE_PREFIX,slotFor,canResume,validRun} from '../src/savegame.js';
+import {createSaves,SAVE_KEY,ASSIGNMENT_SAVE_PREFIX,REVIEW_SAVE_PREFIX,slotFor,canResume,validRun} from '../src/savegame.js';
 function fixture(){return {version:1,savedAt:'2026-12-03T00:00:00Z',clock:4000,player:{x:3000,y:2000,speed:4.8},state:{currentMapKey:'forest',difficulty:'normal',hp:100,maxHp:140,time:4,level:1,levelUpQueue:0,newWeapons:{storm:1},score:0,exp:0,attackPower:24,fireRate:490,weaponLevel:1,correct:0,wrong:0,bossKills:0,mathEnergy:0,winTime:Infinity},enemies:[],items:[],expDrops:[],portals:[],v2:{sessionId:'session',config:{},answers:[]},v3:{runId:'run',seen:[],lastRegen:0,battle:{},weapons:{levels:{magic:1,storm:1},passives:{},evolved:{},times:{},breaks:{},unlocked:{},chests:[]},content:{events:[],cleared:[],pet:'fairy',runGold:0},modes:{variant:'survival',wave:0,nextWave:0,defenseHealth:100},dungeon:{room:0,seed:1},world:{used:[],visited:[]}}};}
 function memory(){const data=new Map();return {data,getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};}
 test('run slots preserve unlimited time and never change learning storage',()=>{
@@ -19,6 +19,19 @@ test('assignment saves isolate each link and student from the ordinary run',()=>
  assert(s.remove(first,a.v2.sessionId));assert.equal(m.getItem(ASSIGNMENT_SAVE_PREFIX+first),null);
  assert.equal(s.get(other).v2.sessionId,b.v2.sessionId);
  assert.equal(m.getItem(SAVE_KEY),ordinaryBytes);
+});
+test('review saves and removal leave ordinary and assignment saves byte-for-byte intact',()=>{
+ const m=memory(),s=createSaves(m),ordinary=fixture(),lesson=fixture(),review=fixture();
+ const assignment='v1_5_number_g5-frac',lessonSlot=slotFor(12,assignment),reviewSlot=slotFor(12,assignment,true);
+ lesson.v2.sessionId='lesson';review.v2.sessionId='review';
+ assert(s.put(slotFor(12),ordinary));assert(s.put(lessonSlot,lesson));
+ const ordinaryBytes=m.getItem(SAVE_KEY),lessonBytes=m.getItem(ASSIGNMENT_SAVE_PREFIX+lessonSlot);
+ assert(s.put(reviewSlot,review,null));
+ assert(!s.get(slotFor(12,null,true)));assert(!s.get(slotFor(7,assignment,true)));assert(!s.get(slotFor(12,'other',true)));
+ assert(s.remove(reviewSlot,review.v2.sessionId));
+ assert.equal(m.getItem(REVIEW_SAVE_PREFIX+reviewSlot),null);
+ assert.equal(m.getItem(SAVE_KEY),ordinaryBytes);
+ assert.equal(m.getItem(ASSIGNMENT_SAVE_PREFIX+lessonSlot),lessonBytes);
 });
 test('corrupt root data, prototype keys and quota failures do not overwrite saved bytes',()=>{
  const m=memory();for(const raw of ['{broken','{"version":1,"slots":[],"x":1}','{"version":1,"slots":{"__proto__":{"x":1}}}']){m.setItem(SAVE_KEY,raw);const s=createSaves(m);assert.equal(s.get('guest'),null);assert.equal(s.put('guest',fixture()),false);assert.equal(s.remove('guest'),false);assert.equal(m.getItem(SAVE_KEY),raw);}
