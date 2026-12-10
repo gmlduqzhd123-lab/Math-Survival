@@ -12,7 +12,8 @@ function stopJoystick(e) {
     }
 
 function updateJoystick(clientX, clientY) {
-      const maxDist = Math.min(40, gameRuntime.joystickZone.offsetWidth / 2 || 40);
+      // Pull distance grows with the stick so a big joystick is not twitchy.
+      const maxDist = Math.max(40, (gameRuntime.joystickZone.offsetWidth || 0) * 0.45);
       let dx = clientX - gameRuntime.joystickCenter.x;
       let dy = clientY - gameRuntime.joystickCenter.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
