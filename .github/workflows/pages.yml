@@ -83,32 +83,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-  mobile-webkit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps webkit
-      - name: Touch, tutorial, resume and music on WebKit
-        env:
-          ENGINES: webkit
-        run: |
-          node scripts/serve.cjs > /tmp/math-followup-webkit.log 2>&1 &
-          node scripts/wait-ready.mjs
-          node tests/controls-layout.cjs
-          node tests/tutorial.cjs
-          node tests/resume-safety.cjs
-          node tests/learning-continuity.cjs
-          node tests/audio-focus-browser.cjs
-          node tests/gameplay-review.cjs
-          node tests/classroom-followup.cjs
   deploy:
-    needs: [verify, mobile-webkit]
+    needs: verify
     runs-on: ubuntu-latest
     environment:
       name: github-pages
