@@ -36,7 +36,7 @@ async function geometry(page,hand,size,lift){
    lift:parseFloat(document.getElementById('playfield').style.getPropertyValue('--control-lift'))};
  });
  assert.equal(m.hand,hand);assert(m.scrollWidth<=m.width+1&&m.scrollHeight<=m.height+1,'page overflow');
- const expected=Math.max(44,Math.min((m.landscape?60:68)+({small:-16,normal:0,large:16}[size]),(m.field.width-32)/2,m.field.height-24));
+ const expected=Math.max(44,Math.min((m.landscape?96:110)+({small:-20,normal:0,large:24}[size]),(m.field.width-32)/2,m.field.height-24));
  closeEnough(m.joy.width,expected,'joystick diameter');closeEnough(m.dash.width,expected,'dash diameter');
  closeEnough(m.joy.height,expected,'joystick height');closeEnough(m.dash.height,expected,'dash height');
  closeEnough(m.lift,Math.max(0,Math.min(lift,m.field.height-expected-16)),'bounded offset');
@@ -103,11 +103,11 @@ async function rotateHeld(context,page,engine,width,height){
      await page.screenshot({path:path.join(out,`${engine}-${name}-rotated.png`)});
      const runId=await page.evaluate(()=>__game.v3.runId);
      await page.reload();await page.waitForFunction(()=>window.__game);
-     assert.deepEqual(await page.evaluate(()=>__game.v2.playUI.controls.preferences),{hand:'right',size:'large',lift:48});
+     assert.deepEqual(await page.evaluate(()=>__game.v2.playUI.controls.preferences),{hand:'right',size:'large',lift:48,mode:'fixed'});
      await page.locator('#continueBtn').tap();await page.waitForTimeout(90);await geometry(page,'right','large',48);
      assert.equal(await page.evaluate(()=>__game.v3.runId),runId);
      await openSettings(page);await page.locator('#playPreferences [data-reset]').tap();
-     assert.deepEqual(await page.evaluate(()=>__game.v2.playUI.controls.preferences),{hand:'left',size:'normal',lift:0});
+     assert.deepEqual(await page.evaluate(()=>__game.v2.playUI.controls.preferences),{hand:'left',size:'normal',lift:0,mode:'fixed'});
      await page.locator('#resumePlay').tap();await page.waitForTimeout(90);await geometry(page,'left','normal',0);
      assert.deepEqual(errors,[]);results.push({engine,name,pass:true,cases,persistence:true,reset:true,rotation:true});
      console.log(`PASS controls ${engine} ${name}: 6 layouts, both hands input, rotation, persistence, reset`);

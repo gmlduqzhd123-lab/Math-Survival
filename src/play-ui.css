@@ -146,3 +146,9 @@ body.simple-play[data-move-hand=right] #dashBtn{grid-column:1;grid-row:1;justify
  body.simple-play.mobile-play #touchControls{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + var(--control-lift,0px))}
  body.simple-play.mobile-play.learning-visible #wrap{grid-template-rows:minmax(0,1fr) auto calc(24px + var(--control-size,60px) + var(--control-lift,0px))}
 }
+
+/* Big thumbs miss small circles: the stick also answers touches just outside its ring. */
+body.simple-play.mobile-play #joystickZone::before{content:'';position:absolute;inset:calc(var(--control-size,96px) * -0.3);border-radius:50%}
+/* Floating stick: rests faintly in its corner and follows the thumb while held. */
+body.simple-play.mobile-play[data-joystick-mode=floating] #joystickZone{opacity:.55}
+body.simple-play.mobile-play[data-joystick-mode=floating] #joystickZone.floating-active{opacity:1;z-index:20}

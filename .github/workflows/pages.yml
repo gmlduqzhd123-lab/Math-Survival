@@ -60,6 +60,7 @@ jobs:
           node tests/fullscreen.cjs
           node tests/save-resume.cjs
           ENGINES=chromium node tests/controls-layout.cjs
+          node tests/joystick-reach.cjs
           ENGINES=chromium node tests/tutorial.cjs
           ENGINES=chromium node tests/resume-safety.cjs
           ENGINES=chromium node tests/learning-continuity.cjs

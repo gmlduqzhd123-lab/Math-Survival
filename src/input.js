@@ -67,9 +67,12 @@ export function installInput(r) {
     e.preventDefault();
   },{passive:false});
   const zone = r.joystickZone;
+  // Which element holds the joystick pointer: the stick itself, or the field in floating mode.
+  let owner = zone;
+  function resetFloat() { zone.style.removeProperty('translate'); zone.classList.remove('floating-active'); }
   function releaseJoystick() {
-    if (pointer !== null && zone.hasPointerCapture?.(pointer)) zone.releasePointerCapture(pointer);
-    pointer = null; r.stopJoystick();
+    if (pointer !== null && owner.hasPointerCapture?.(pointer)) owner.releasePointerCapture(pointer);
+    pointer = null; owner = zone; resetFloat(); r.stopJoystick();
   }
   function clearPointerControls() {
     releaseJoystick();
@@ -85,14 +88,40 @@ export function installInput(r) {
     r.state.dashRequested = false;
     for (const key of Object.keys(r.keys)) r.keys[key] = false;
   }
+  function grab(e, el, center) {
+    e.preventDefault(); pointer = e.pointerId; owner = el; el.setPointerCapture?.(pointer);
+    r.joystickCenter = center; r.isJoystickActive = true; r.updateJoystick(e.clientX, e.clientY);
+  }
+  const ready = () => r.state.running && !r.state.paused && pointer === null;
+  // Fixed mode: a touch anywhere on the stick or its invisible margin (see play-ui.css) grabs it.
   zone.addEventListener('pointerdown', e => {
-    if (!r.state.running || r.state.paused || pointer !== null) return;
-    e.preventDefault(); pointer = e.pointerId; zone.setPointerCapture(pointer);
-    const box = zone.getBoundingClientRect(); r.joystickCenter = {x: box.left + box.width/2, y: box.top + box.height/2};
-    r.isJoystickActive = true; r.updateJoystick(e.clientX, e.clientY);
+    if (!ready()) return;
+    const box = zone.getBoundingClientRect();
+    if (document.body.dataset.joystickMode === 'floating') resetFloat();
+    grab(e, zone, {x: box.left + box.width/2, y: box.top + box.height/2});
   });
-  zone.addEventListener('pointermove', e => { if (e.pointerId === pointer) { e.preventDefault(); r.updateJoystick(e.clientX,e.clientY); } });
-  for (const event of ['pointerup','pointercancel','lostpointercapture']) zone.addEventListener(event, e => {if(e.pointerId === pointer) releaseJoystick();});
+  zone.addEventListener('pointermove', e => { if (e.pointerId === pointer && owner === zone) { e.preventDefault(); r.updateJoystick(e.clientX,e.clientY); } });
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) zone.addEventListener(event, e => {if(e.pointerId === pointer && owner === zone) releaseJoystick();});
+  // Floating mode: touching the lower part of the field on the movement side puts the stick under the thumb.
+  // The field is built after input starts, so listen on the document and find it per touch.
+  let field = null;
+  {
+    document.addEventListener('pointerdown', e => {
+      field = e.target.closest?.('#playfield');
+      if (!field || document.body.dataset.joystickMode !== 'floating' || !document.body.classList.contains('mobile-play') || !ready()) return;
+      if (e.target.closest?.('button,a,input,select,textarea,label,dialog,[role="button"],#joystickZone,#touchControls>*:not(#joystickZone)')) return;
+      const box = field.getBoundingClientRect(), right = document.body.dataset.moveHand === 'right';
+      const side = right ? e.clientX > box.left + box.width * 0.5 : e.clientX < box.left + box.width * 0.5;
+      if (!side || e.clientY < box.top + box.height * 0.3) return;
+      const home = zone.getBoundingClientRect(), half = home.width / 2;
+      // Keep the whole stick on screen even when the thumb lands near an edge.
+      const x = Math.max(box.left + half, Math.min(box.right - half, e.clientX)), y = Math.max(box.top + half, Math.min(box.bottom - half, e.clientY));
+      zone.style.translate = `${x - home.left - half}px ${y - home.top - half}px`; zone.classList.add('floating-active');
+      grab(e, field, {x, y});
+    });
+    document.addEventListener('pointermove', e => { if (e.pointerId === pointer && owner === field) { e.preventDefault(); r.updateJoystick(e.clientX,e.clientY); } });
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) document.addEventListener(event, e => {if(e.pointerId === pointer && owner === field) releaseJoystick();});
+  }
   r.dashBtn.addEventListener('pointerdown', e => {if (!r.state.running || r.state.paused || dashPointer!==null) return; e.preventDefault();dashPointer=e.pointerId; r.dashBtn.setPointerCapture(e.pointerId); r.state.dashRequested = true; r.keys[' '] = true;});
   for(const event of ['pointerup','pointercancel','lostpointercapture']) r.dashBtn.addEventListener(event,e=>{if(e.pointerId===dashPointer){dashPointer=null;r.stopDash();}});
   const editing = target => target?.closest?.('input,select,textarea,[contenteditable="true"]');
